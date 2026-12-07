@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { StudioMailPage } from '../../features/studio/StudioMailPage';
+---
+
+<AppPageLayout
+  title="Correos a estudiantes · Correos USS"
+  description="Redacta, verifica y envía por lotes desde tu cuenta institucional @uss.edu.pe."
+>
+  <StudioMailPage client:only="react" moduleKey="correos-estudiantes" submoduleKey="estudiantes" />
+</AppPageLayout>

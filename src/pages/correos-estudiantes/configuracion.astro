@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { ConfigPage } from '../../features/config/ConfigPage';
+---
+
+<AppPageLayout
+  title="Cuenta de Gmail y firma · Correos USS"
+  description="Conexión OAuth con Google, remitente, firma y variables propias."
+>
+  <ConfigPage client:only="react" moduleKey="correos-estudiantes" submoduleKey="estudiantes-config" />
+</AppPageLayout>

@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { ConfigPage } from '../../features/config/ConfigPage';
+---
+
+<AppPageLayout
+  title="Configuración y firma · Correos USS"
+  description="Firma institucional, variables del examen y conexión con Apps Script."
+>
+  <ConfigPage client:only="react" moduleKey="correos-masivos" submoduleKey="configuracion" />
+</AppPageLayout>

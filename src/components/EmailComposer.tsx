@@ -224,7 +224,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
   if (view === 'compose') {
     return (
       <section className="panel fill-panel compose-full-panel" aria-label="Editor visual tipo Word">
-        <div className="compose-top-bar">
+        <header className="compose-top-bar">
           <div className="compose-subject-field">
             <label htmlFor="emailSubject" className="sr-only">
               Asunto del correo
@@ -264,7 +264,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               <span>Restaurar</span>
             </button>
           </div>
-        </div>
+        </header>
 
         {subjectEmojiOpen && (
           <div className="subject-emoji-bar">
@@ -323,13 +323,15 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
   // view === 'preview' -> Single-screen split: Preview (HTML / Plain Text) + Verification & Send sidebar
   return (
     <section className="preview-screen-grid" aria-label="Vista previa, verificación y envío">
-      <div className="panel fill-panel preview-main-col">
-        <div className="panel-header compact-header">
+      <article className="panel fill-panel preview-main-col" aria-label="Previsualización del mensaje">
+        <header className="panel-header compact-header">
           <div className="config-tabs" role="tablist" aria-label="Formato de vista previa">
             <button
+              id="preview-tab-html"
               type="button"
               role="tab"
               aria-selected={previewMode === 'html'}
+              aria-controls="preview-tabpanel"
               className={`seg-btn ${previewMode === 'html' ? 'is-active' : ''}`}
               onClick={() => setPreviewMode('html')}
             >
@@ -337,9 +339,11 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               <span>Vista previa HTML</span>
             </button>
             <button
+              id="preview-tab-plain"
               type="button"
               role="tab"
               aria-selected={previewMode === 'plain'}
+              aria-controls="preview-tabpanel"
               className={`seg-btn ${previewMode === 'plain' ? 'is-active' : ''}`}
               onClick={() => setPreviewMode('plain')}
             >
@@ -350,9 +354,10 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
 
           <div className="panel-actions">
             {previewMode === 'html' ? (
-              <div className="viewport-toggle">
+              <div className="viewport-toggle" role="group" aria-label="Tamaño de vista previa">
                 <button
                   type="button"
+                  aria-pressed={viewportMode === 'desktop'}
                   className={`btn-xs ${viewportMode === 'desktop' ? 'btn-primary' : 'btn-quiet'}`}
                   onClick={() => setViewportMode('desktop')}
                 >
@@ -361,6 +366,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={viewportMode === 'mobile'}
                   className={`btn-xs ${viewportMode === 'mobile' ? 'btn-primary' : 'btn-quiet'}`}
                   onClick={() => setViewportMode('mobile')}
                 >
@@ -379,9 +385,14 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               </button>
             )}
           </div>
-        </div>
+        </header>
 
-        <div className="panel-scroll-body">
+        <div
+          id="preview-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`preview-tab-${previewMode}`}
+          className="panel-scroll-body"
+        >
           {previewMode === 'html' ? (
             <div className={`preview-envelope ${viewportMode === 'mobile' ? 'is-mobile' : ''}`}>
               <div className="preview-meta">
@@ -537,15 +548,15 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </article>
 
-      <aside className="panel fill-panel preview-side-col" aria-label="Control de prueba y envío">
-        <div className="panel-header compact-header">
+      <aside className="panel fill-panel preview-side-col" aria-labelledby="preview-side-title">
+        <header className="panel-header compact-header">
           <div>
             <span className="eyebrow">Control de salida</span>
-            <h2>Verificar y enviar</h2>
+            <h2 id="preview-side-title">Verificar y enviar</h2>
           </div>
-        </div>
+        </header>
 
         {mode === 'masivos' ? (
         <div className="panel-scroll-body preview-side-stack">

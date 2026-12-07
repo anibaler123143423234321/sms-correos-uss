@@ -82,7 +82,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         aria-label="Navegación principal de módulos"
       >
         {/* Cabecera institucional */}
-        <div className="sidebar-brand">
+        <header className="sidebar-brand">
           <div className="sidebar-mark" aria-hidden="true">
             USS
           </div>
@@ -111,13 +111,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           >
             <X size={18} aria-hidden="true" />
           </button>
-        </div>
+        </header>
 
         {/* Módulos y submódulos */}
         <nav className="sidebar-nav" aria-label="Módulos y submódulos">
           {NAV_GROUPS.map((group) => (
-            <div className="sidebar-group" key={group.id}>
-              <p className="sidebar-group-label">{group.label}</p>
+            <section className="sidebar-group" key={group.id} aria-labelledby={`nav-group-${group.id}`}>
+              <h2 className="sidebar-group-label" id={`nav-group-${group.id}`}>
+                {group.label}
+              </h2>
               <ul className="sidebar-module-list">
                 {group.modules.map((modKey) => {
                   const mod = MODULE_DEF[modKey];
@@ -127,14 +129,20 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
                   return (
                     <li key={modKey} className="sidebar-module-item">
-                      <button
-                        type="button"
+                      <a
+                        href={mod.href}
                         className={`sidebar-module-btn ${isModActive ? 'is-active' : ''}`}
-                        onClick={() => onSelectModule(modKey)}
-                        aria-current={isModActive ? 'true' : undefined}
-                        aria-expanded={isModActive && submodules.length > 0}
+                        onClick={(event) => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                            return;
+                          }
+                          event.preventDefault();
+                          onSelectModule(modKey);
+                        }}
+                        aria-current={isModActive && submodules.length <= 1 ? 'page' : undefined}
+                        aria-expanded={submodules.length > 0 ? isModActive : undefined}
                       >
-                        <ModIcon size={17} className="sidebar-item-icon" />
+                        <ModIcon size={17} className="sidebar-item-icon" aria-hidden="true" />
                         <span className="sidebar-item-text">{mod.label}</span>
                         {modKey === activeModule && studentCount > 0 && (
                           <span
@@ -144,7 +152,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             {studentCount}
                           </span>
                         )}
-                      </button>
+                      </a>
 
                       {isModActive && submodules.length > 0 && (
                         <ul className="sidebar-sub-list">
@@ -152,15 +160,21 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             const isSubActive = activeSubmodule === sub.key;
                             return (
                               <li key={sub.key}>
-                                <button
-                                  type="button"
+                                <a
+                                  href={sub.href}
                                   className={`sidebar-sub-btn ${isSubActive ? 'is-active' : ''}`}
-                                  onClick={() => onSelectSubmodule(modKey, sub.key)}
+                                  onClick={(event) => {
+                                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+                                      return;
+                                    }
+                                    event.preventDefault();
+                                    onSelectSubmodule(modKey, sub.key);
+                                  }}
                                   aria-current={isSubActive ? 'page' : undefined}
                                 >
                                   <span className="sidebar-sub-dot" aria-hidden="true" />
                                   <span className="sidebar-sub-label">{sub.label}</span>
-                                </button>
+                                </a>
                               </li>
                             );
                           })}
@@ -170,12 +184,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                   );
                 })}
               </ul>
-            </div>
+            </section>
           ))}
         </nav>
 
         {/* Pie del sidebar: especialista autenticado */}
-        <div className="sidebar-footer">
+        <footer className="sidebar-footer">
           <div className="sidebar-user">
             <div className="sidebar-avatar" aria-hidden="true">
               {specialistAvatarUrl ? (
@@ -214,7 +228,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </footer>
       </aside>
     </>
   );

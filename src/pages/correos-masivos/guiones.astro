@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { CallScriptsPage } from '../../features/call-scripts/CallScriptsPage';
+---
+
+<AppPageLayout
+  title="Guiones de llamada · Correos USS"
+  description="Guiones telefónicos interactivos para alumnos y apoderados."
+>
+  <CallScriptsPage client:only="react" />
+</AppPageLayout>

@@ -26,12 +26,14 @@ export interface ModuleDef {
   description: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   defaultSubmodule: SubmoduleKey;
+  href: string;
 }
 
 export interface SubmoduleDef {
   key: SubmoduleKey;
   label: string;
   description: string;
+  href: string;
   icon?: React.ComponentType<{ size?: number; className?: string }>;
 }
 
@@ -48,6 +50,7 @@ export const MODULE_DEF: Record<ModuleKey, ModuleDef> = {
     description: 'Gestión de campañas, plantillas interactivas e imágenes para estudiantes USS.',
     icon: Mail,
     defaultSubmodule: 'suficiencia',
+    href: '/correos-masivos/suficiencia',
   },
   'correos-estudiantes': {
     key: 'correos-estudiantes',
@@ -55,6 +58,7 @@ export const MODULE_DEF: Record<ModuleKey, ModuleDef> = {
     description: 'Envío desde tu Gmail institucional, por lotes, con detección de respuestas y auditoría en el Panel.',
     icon: GraduationCap,
     defaultSubmodule: 'estudiantes',
+    href: '/correos-estudiantes/estudiantes',
   },
   'excel-atributos': {
     key: 'excel-atributos',
@@ -62,6 +66,7 @@ export const MODULE_DEF: Record<ModuleKey, ModuleDef> = {
     description: 'Carga cualquier Excel o CSV y convierte cada columna en un atributo.',
     icon: FileSpreadsheet,
     defaultSubmodule: 'atributos',
+    href: '/excel-atributos',
   },
 };
 
@@ -79,18 +84,21 @@ export const SUBMODULES: Record<ModuleKey, SubmoduleDef[]> = {
       key: 'suficiencia',
       label: 'Correos de suficiencia',
       description: 'Estudio de envío masivo, editor tipo Word y editor de imágenes para Computación III.',
+      href: '/correos-masivos/suficiencia',
       icon: Send,
     },
     {
       key: 'guiones',
       label: 'Guiones de llamada',
       description: 'Guiones telefónicos interactivos para alumnos y apoderados.',
+      href: '/correos-masivos/guiones',
       icon: PhoneCall,
     },
     {
       key: 'configuracion',
       label: 'Configuración y firma',
       description: 'Firma institucional, variables del examen y conexión con Apps Script.',
+      href: '/correos-masivos/configuracion',
       icon: SlidersHorizontal,
     },
   ],
@@ -99,12 +107,14 @@ export const SUBMODULES: Record<ModuleKey, SubmoduleDef[]> = {
       key: 'estudiantes',
       label: 'Correos a estudiantes',
       description: 'Redacta, verifica y envía por lotes desde tu cuenta @uss.edu.pe.',
+      href: '/correos-estudiantes/estudiantes',
       icon: Send,
     },
     {
       key: 'estudiantes-config',
       label: 'Cuenta de Gmail y firma',
       description: 'Conexión OAuth con Google, remitente, firma y variables propias.',
+      href: '/correos-estudiantes/configuracion',
       icon: KeyRound,
     },
   ],
@@ -113,10 +123,13 @@ export const SUBMODULES: Record<ModuleKey, SubmoduleDef[]> = {
       key: 'atributos',
       label: 'Columnas a atributos',
       description: 'Lee las columnas de cualquier Excel y las lista como atributos {CLAVE}.',
+      href: '/excel-atributos',
       icon: Columns3,
     },
   ],
 };
+
+export const DEFAULT_APP_HREF = MODULE_DEF['correos-masivos'].href;
 
 export function isModuleKey(value: string | null): value is ModuleKey {
   return value !== null && value in MODULE_DEF;
@@ -125,4 +138,16 @@ export function isModuleKey(value: string | null): value is ModuleKey {
 export function isValidSubmodule(moduleKey: ModuleKey, value: string | null): value is SubmoduleKey {
   if (!value) return false;
   return (SUBMODULES[moduleKey] || []).some((sub) => sub.key === value);
+}
+
+export function getSubmoduleHref(moduleKey: ModuleKey, subKey?: SubmoduleKey): string {
+  const subs = SUBMODULES[moduleKey] || [];
+  const found = subKey ? subs.find((sub) => sub.key === subKey) : undefined;
+  return found?.href || MODULE_DEF[moduleKey].href;
+}
+
+export function resolveLegacyRoute(modParam: string | null, subParam: string | null): string {
+  if (!isModuleKey(modParam)) return DEFAULT_APP_HREF;
+  const subKey = isValidSubmodule(modParam, subParam) ? subParam : MODULE_DEF[modParam].defaultSubmodule;
+  return getSubmoduleHref(modParam, subKey);
 }

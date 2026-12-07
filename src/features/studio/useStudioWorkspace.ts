@@ -1,5 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Image as ImageIcon, Pencil, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_ASSETS,
   BATCH_DELAY_MS,
@@ -11,14 +10,14 @@ import {
   DEFAULT_SIGNATURE,
   DEFAULT_SUBJECT,
   SAMPLE_PREVIEW_STUDENT,
-} from '../lib/defaults';
+} from '../../lib/defaults';
 import {
   fetchSheetTabs,
   fetchStudentsFromSheet,
   sendEmailViaAppsScript,
   validateEmailAssetsRemote,
-} from '../lib/appsScript';
-import { isValidEmail, legacyMarkdownToHtml, renderEmail } from '../lib/emailEngine';
+} from '../../lib/appsScript';
+import { isValidEmail, legacyMarkdownToHtml, renderEmail } from '../../lib/emailEngine';
 import {
   connectGmail,
   disconnectGmail,
@@ -27,22 +26,22 @@ import {
   readStoredToken,
   resolveGoogleClientId,
   type GmailToken,
-} from '../lib/gmailApi';
-import { sendEmailViaGmail, validateGmailPayload } from '../lib/gmailSender';
+} from '../../lib/gmailApi';
+import { sendEmailViaGmail, validateGmailPayload } from '../../lib/gmailSender';
 import {
   checkRecentSends,
   getSentToday,
   incrementSentToday,
   logEmailSend,
   reportReply,
-} from '../lib/auditLog';
-import { downloadStudentsCsvReport, parseStudentsFile } from '../lib/excelParser';
+} from '../../lib/auditLog';
+import { downloadStudentsCsvReport, parseStudentsFile } from '../../lib/excelParser';
 import {
   estimateDataUrlBytes,
   readFileAsDataUrl,
   sanitizeCid,
   sanitizeFilename,
-} from '../lib/imageUtils';
+} from '../../lib/imageUtils';
 import {
   clearAllAssetBinaries,
   deleteAssetBinary,
@@ -51,7 +50,7 @@ import {
   readLegacyString,
   saveAssetBinary,
   writeJsonStorage,
-} from '../lib/storage';
+} from '../../lib/storage';
 import type {
   AssetPlacement,
   BatchSettings,
@@ -68,204 +67,34 @@ import type {
   StudentStatus,
   ThemeMode,
   ToastItem,
-} from '../lib/types';
-import { authService, type AuthSession, type AuthUser } from '../lib/authService';
-import { importFlyerToEstudiantes, isAllowedFlyerOrigin, isFlyerMessage } from '../lib/flyerImport';
+} from '../../lib/types';
+import { authService, type AuthSession } from '../../lib/authService';
+import type { Workspace } from '../../lib/navigation';
 import {
-  MODULE_DEF,
-  SUBMODULES,
-  isModuleKey,
-  isConfigSubmodule,
-  isStudioSubmodule,
-  isValidSubmodule,
-  workspaceOf,
-  type ModuleKey,
-  type Workspace,
-  type SubmoduleKey,
-} from '../lib/navigation';
-import { AdminSidebar } from './AdminSidebar';
-import { CallScriptsPanel } from './CallScriptsPanel';
-import { ExcelAtributosPanel } from './ExcelAtributosPanel';
-import { CodeGsModal } from './CodeGsModal';
-import { ConfigDrawer, type ConfigTab } from './ConfigDrawer';
-import { EmailComposer } from './EmailComposer';
-import { ImageEditorModal } from './ImageEditorModal';
-import { LoginPage } from './LoginPage';
-import { StudentPanel } from './StudentPanel';
-import { TopBar } from './TopBar';
-
-const SIGNATURE_LOGO_DB_KEY = '__signature_logo__';
-
-const IDLE_RUN: SendRunState = { phase: 'idle', countdownSec: 0, batchIndex: 0, batchCount: 0 };
-
-const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
-
-const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
-};
-
-function sanitizeBatchSettings(raw: Partial<BatchSettings>): BatchSettings {
-  const d = DEFAULT_BATCH_SETTINGS;
-  const delayMinSec = clampInt(raw.delayMinSec, 0, 120, d.delayMinSec);
-  return {
-    batchSize: clampInt(raw.batchSize, 1, 500, d.batchSize),
-    delayMinSec,
-    delayMaxSec: Math.max(delayMinSec, clampInt(raw.delayMaxSec, 0, 300, d.delayMaxSec)),
-    batchPauseMin: clampInt(raw.batchPauseMin, 0, 120, d.batchPauseMin),
-    dailyLimit: clampInt(raw.dailyLimit, 1, 2000, d.dailyLimit),
-    checkRecentHours: clampInt(raw.checkRecentHours, 0, 720, d.checkRecentHours),
-  };
-}
-
-const DEMO_STUDENTS: Student[] = [
-  SAMPLE_PREVIEW_STUDENT,
-  {
-    SOURCE_ROW: 3,
-    SHEET_ROW: null,
-    NOMBRE: 'Carlos Eduardo Mendoza Díaz',
-    CODIGO: '0020208741',
-    ESCUELA: 'Arquitectura',
-    CORREO_INSTITUCIONAL: 'mendozadiaz@uss.edu.pe',
-  },
-  {
-    SOURCE_ROW: 4,
-    SHEET_ROW: null,
-    NOMBRE: 'Lucía Alejandra Torres Ríos',
-    CODIGO: '0020221930',
-    ESCUELA: 'Ingeniería Civil',
-    CORREO_INSTITUCIONAL: 'torresrios@uss.edu.pe',
-  },
-  {
-    SOURCE_ROW: 5,
-    SHEET_ROW: null,
-    NOMBRE: 'Diego Armando Paredes León',
-    CODIGO: '0020196402',
-    ESCUELA: 'Ingeniería Mecánica Eléctrica',
-    CORREO_INSTITUCIONAL: '',
-  },
-];
+  buildSendChecklist,
+  buildSignatureFromUser,
+  computeContentSignature,
+  DEMO_STUDENTS,
+  estimateBatchRunMinutes,
+  IDLE_RUN,
+  sanitizeBatchSettings,
+  SIGNATURE_LOGO_DB_KEY,
+  sleep,
+} from './workspaceHelpers';
 
 export type StudioTabKey = 'students' | 'compose' | 'media' | 'preview';
 
-function buildSignatureFromUser(
-  user: AuthUser,
-  savedPartial?: Partial<SignatureConfig>,
-  logoDataUrl?: string
-): SignatureConfig {
-  return {
-    ...DEFAULT_SIGNATURE,
-    ...savedPartial,
-    name: savedPartial?.name || user.name || DEFAULT_SIGNATURE.name,
-    role: savedPartial?.role || user.role || DEFAULT_SIGNATURE.role,
-    department: savedPartial?.department || user.department || DEFAULT_SIGNATURE.department,
-    email: savedPartial?.email || user.email || DEFAULT_SIGNATURE.email,
-    phone: savedPartial?.phone || user.phone || DEFAULT_SIGNATURE.phone,
-    socials:
-      Array.isArray(savedPartial?.socials) && savedPartial.socials.length > 0
-        ? savedPartial.socials
-        : DEFAULT_SIGNATURE.socials,
-    logoDataUrl: logoDataUrl || undefined,
-  };
-}
-
-interface StudioWorkspaceProps {
+export interface UseStudioWorkspaceOptions {
   workspace: Workspace;
-  onSwitchWorkspace: (next: Workspace) => void;
-  /** Aviso al llegar desde el generador de flyers. */
-  flyerNotice?: string | null;
+  autoConnectSheet?: boolean;
 }
 
-/**
- * Cada módulo es un espacio propio: «Envío de correos masivos» sigue con Apps
- * Script como siempre; «Envío de correos a estudiantes» usa Gmail (OAuth) y
- * guarda su contenido aparte (claves con prefijo est_), vacío al empezar.
- * Cambiar de módulo vuelve a montar el espacio con lo suyo.
- */
-export const EmailStudioApp: React.FC = () => {
-  const [workspace, setWorkspace] = useState<Workspace>('masivos');
-  /** Abierto desde el generador de flyers: se espera la imagen antes de montar. */
-  const [flyerState, setFlyerState] = useState<'none' | 'waiting' | 'done' | 'failed'>('none');
-  const [flyerTitle, setFlyerTitle] = useState('');
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const mod = params.get('modulo');
-    if (isModuleKey(mod)) setWorkspace(workspaceOf(mod));
-    if (params.get('desde') !== 'flyers' || !window.opener) return;
-
-    const opener = window.opener as Window;
-    setFlyerState('waiting');
-    const cleanUrl = () => {
-      params.delete('desde');
-      window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
-    };
-    const timer = window.setTimeout(() => {
-      window.removeEventListener('message', onMessage);
-      cleanUrl();
-      setFlyerState('failed');
-    }, 30_000);
-    const onMessage = async (event: MessageEvent) => {
-      if (event.source !== opener || !isAllowedFlyerOrigin(event.origin) || !isFlyerMessage(event.data)) return;
-      window.removeEventListener('message', onMessage);
-      window.clearTimeout(timer);
-      try {
-        setFlyerTitle(await importFlyerToEstudiantes(event.data));
-        opener.postMessage({ type: 'uss-flyer-recibido' }, event.origin);
-        setWorkspace('estudiantes');
-        setFlyerState('done');
-      } catch {
-        setFlyerState('failed');
-      }
-      cleanUrl();
-    };
-    window.addEventListener('message', onMessage);
-    // El aviso no lleva datos: el generador responde solo a su propio origen de Correos
-    opener.postMessage({ type: 'uss-correos-listo' }, '*');
-    return () => {
-      window.removeEventListener('message', onMessage);
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  if (flyerState === 'waiting') {
-    return (
-      <div className="flyer-receiving" role="status">
-        <strong>Recibiendo el flyer…</strong>
-        <span>La imagen se agregará al mensaje de «Envío de correos a estudiantes».</span>
-      </div>
-    );
-  }
-
-  return (
-    <StudioWorkspace
-      key={workspace}
-      workspace={workspace}
-      onSwitchWorkspace={setWorkspace}
-      flyerNotice={
-        flyerState === 'done'
-          ? `${flyerTitle} agregado al mensaje. Escribe el asunto, carga los estudiantes y envía una prueba.`
-          : flyerState === 'failed'
-            ? 'No llegó la imagen del generador de flyers. Vuelve a pulsar «Enviar por correo a estudiantes».'
-            : null
-      }
-    />
-  );
-};
-
-const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWorkspace, flyerNotice }) => {
+export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseStudioWorkspaceOptions) {
   const isEst = workspace === 'estudiantes';
-  /** Clave de almacenamiento del contenido de este módulo. */
-  const sk = (key: string) => (isEst ? `est_${key}` : key);
+  const sk = useCallback((key: string) => (isEst ? `est_${key}` : key), [isEst]);
+
   const [session, setSession] = useState<AuthSession | null>(() => authService.getSession());
   const [hydrated, setHydrated] = useState(false);
-  const [activeModule, setActiveModule] = useState<ModuleKey>('correos-masivos');
-  const [activeSubmodule, setActiveSubmodule] = useState<SubmoduleKey>('suficiencia');
-  const [studioTab, setStudioTab] = useState<StudioTabKey>('students');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [configTab, setConfigTab] = useState<ConfigTab>('signature');
-  const [codeModalOpen, setCodeModalOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>('light');
 
   const [connection, setConnection] = useState<ConnectionConfig>(DEFAULT_CONNECTION);
@@ -276,7 +105,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
   const [customPlainText, setCustomPlainText] = useState<string | null>(null);
   const [assets, setAssets] = useState<EmailAsset[]>(DEFAULT_ASSETS);
   const [callScripts, setCallScripts] = useState<CallScriptItem[]>(DEFAULT_CALL_SCRIPTS);
-
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
 
   const [sheetTabs, setSheetTabs] = useState<SheetTab[]>([]);
@@ -289,10 +117,10 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [currentIndex, setCurrentIndex] = useState(-1);
   const [sourceTitle, setSourceTitle] = useState(
-    workspace === 'estudiantes' ? 'Carga desde Excel o CSV' : 'Carga desde Google Sheets o Excel'
+    isEst ? 'Carga desde Excel o CSV' : 'Carga desde Google Sheets o Excel'
   );
   const [emptyMessage, setEmptyMessage] = useState(
-    workspace === 'estudiantes'
+    isEst
       ? 'Sin destinatarios todavía. Sube un archivo Excel/CSV con los estudiantes.'
       : 'Pulsa “Leer Sheet”, sube un archivo Excel/CSV o carga datos de ejemplo para probar.'
   );
@@ -318,9 +146,8 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
   const [campaign, setCampaign] = useState('');
   const [sentToday, setSentToday] = useState(0);
   const [verifyingReplies, setVerifyingReplies] = useState(false);
-  /** Huella del correo con la que salió la última prueba correcta. */
+
   const [testedSignature, setTestedSignature] = useState<string | null>(null);
-  /** Reloj de 30 s para refrescar los minutos que le quedan al token. */
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
@@ -351,20 +178,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
       );
       setTheme(savedTheme);
       document.documentElement.dataset.theme = savedTheme;
-
-      setSidebarCollapsed(readJsonStorage<boolean>('sidebarCollapsed', false));
-
-      const params = new URLSearchParams(window.location.search);
-      const reqMod = params.get('modulo');
-      const reqSub = params.get('sub');
-      const fallbackMod: ModuleKey = isEst ? 'correos-estudiantes' : 'correos-masivos';
-      const resolvedMod: ModuleKey =
-        isModuleKey(reqMod) && workspaceOf(reqMod) === workspace ? reqMod : fallbackMod;
-      const resolvedSub: SubmoduleKey = isValidSubmodule(resolvedMod, reqSub)
-        ? reqSub
-        : MODULE_DEF[resolvedMod].defaultSubmodule;
-      setActiveModule(resolvedMod);
-      setActiveSubmodule(resolvedSub);
 
       const rawConn = readJsonStorage<Partial<ConnectionConfig>>('connection', {});
       const savedConn: ConnectionConfig = {
@@ -400,21 +213,20 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
       setSignature(mergedSig);
 
       if (isEst) {
-        // Módulo nuevo: sin plantilla ni variables precargadas
         setExamVariables(readJsonStorage<ExamVariable[]>(sk('examVariables'), []));
         setSubject(readJsonStorage<string>(sk('subject'), ''));
         setBodyHtml(readJsonStorage<string>(sk('bodyHtml'), ''));
       } else {
-      setExamVariables(readJsonStorage<ExamVariable[]>('examVariables', DEFAULT_EXAM_VARIABLES));
-      setSubject(readJsonStorage<string>('subject', readLegacyString('subject') || DEFAULT_SUBJECT));
+        setExamVariables(readJsonStorage<ExamVariable[]>('examVariables', DEFAULT_EXAM_VARIABLES));
+        setSubject(readJsonStorage<string>('subject', readLegacyString('subject') || DEFAULT_SUBJECT));
 
-      const savedRichHtml = readJsonStorage<string | null>('bodyHtml', null);
-      if (savedRichHtml) {
-        setBodyHtml(savedRichHtml);
-      } else {
-        const prevTemplate = readJsonStorage<string | null>('template', null);
-        setBodyHtml(prevTemplate ? legacyMarkdownToHtml(prevTemplate) : DEFAULT_BODY_HTML);
-      }
+        const savedRichHtml = readJsonStorage<string | null>('bodyHtml', null);
+        if (savedRichHtml) {
+          setBodyHtml(savedRichHtml);
+        } else {
+          const prevTemplate = readJsonStorage<string | null>('template', null);
+          setBodyHtml(prevTemplate ? legacyMarkdownToHtml(prevTemplate) : DEFAULT_BODY_HTML);
+        }
       }
 
       setCustomPlainText(readJsonStorage<string | null>(sk('customPlainText'), null));
@@ -446,17 +258,7 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     return () => {
       active = false;
     };
-  }, []);
-
-  // Llegada desde el generador de flyers: se avisa una vez y se abre la redacción
-  const flyerNoticeShownRef = useRef(false);
-  useEffect(() => {
-    if (!hydrated || !flyerNotice || flyerNoticeShownRef.current) return;
-    flyerNoticeShownRef.current = true;
-    const ok = !flyerNotice.startsWith('No llegó');
-    addToast(flyerNotice, ok ? 'success' : 'error', 12_000);
-    if (ok) setStudioTab('compose');
-  }, [hydrated, flyerNotice, addToast]);
+  }, [isEst, sk]);
 
   // Measure built-in public media file sizes once so the payload meter is accurate
   useEffect(() => {
@@ -498,99 +300,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
 
   useEffect(() => {
     if (!hydrated) return;
-    writeJsonStorage('sidebarCollapsed', sidebarCollapsed);
-  }, [hydrated, sidebarCollapsed]);
-
-  const toggleSidebarCollapsed = useCallback(() => {
-    setSidebarCollapsed((prev) => !prev);
-  }, []);
-
-  // ⌘B / Ctrl+B toggles sidebar without interfering with bold inside inputs or the Word editor
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'b') {
-        return;
-      }
-      const target = e.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) {
-        return;
-      }
-      e.preventDefault();
-      if (window.matchMedia('(min-width: 1024px)').matches) {
-        toggleSidebarCollapsed();
-      } else {
-        setSidebarOpen((prev) => !prev);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [toggleSidebarCollapsed]);
-
-  // Lock body scroll & close mobile drawer on Escape or resize to desktop
-  useEffect(() => {
-    if (!sidebarOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSidebarOpen(false);
-    };
-    const desktopMq = window.matchMedia('(min-width: 1024px)');
-    const onResize = () => {
-      if (desktopMq.matches) setSidebarOpen(false);
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', onKeyDown);
-    desktopMq.addEventListener('change', onResize);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-      desktopMq.removeEventListener('change', onResize);
-    };
-  }, [sidebarOpen]);
-
-  const syncNavigationUrl = (modKey: ModuleKey, subKey: SubmoduleKey) => {
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('modulo', modKey);
-      url.searchParams.set('sub', subKey);
-      window.history.replaceState({}, '', url);
-    } catch {
-      // Ignore history errors
-    }
-  };
-
-  /** Otro módulo es otro espacio: se guarda la URL y se monta el suyo. */
-  const switchWorkspaceIfNeeded = (modKey: ModuleKey, subKey: SubmoduleKey): boolean => {
-    if (workspaceOf(modKey) === workspace) return false;
-    if (sending) {
-      addToast('Hay un envío en curso. Deténlo antes de cambiar de módulo.', 'error');
-      return true;
-    }
-    setSidebarOpen(false);
-    syncNavigationUrl(modKey, subKey);
-    onSwitchWorkspace(workspaceOf(modKey));
-    return true;
-  };
-
-  const handleSelectModule = (modKey: ModuleKey) => {
-    const moduleDef = MODULE_DEF[modKey];
-    if (switchWorkspaceIfNeeded(modKey, moduleDef.defaultSubmodule)) return;
-    const nextSub = modKey === activeModule ? activeSubmodule : moduleDef.defaultSubmodule;
-    setActiveModule(modKey);
-    setActiveSubmodule(nextSub);
-    setSidebarOpen(false);
-    syncNavigationUrl(modKey, nextSub);
-  };
-
-  const handleSelectSubmodule = (modKey: ModuleKey, subKey: SubmoduleKey) => {
-    if (switchWorkspaceIfNeeded(modKey, subKey)) return;
-    setActiveModule(modKey);
-    setActiveSubmodule(subKey);
-    setSidebarOpen(false);
-    syncNavigationUrl(modKey, subKey);
-  };
-
-  useEffect(() => {
-    if (!hydrated) return;
     writeJsonStorage('connection', connection);
   }, [hydrated, connection]);
 
@@ -608,20 +317,20 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
   useEffect(() => {
     if (!hydrated) return;
     writeJsonStorage(sk('examVariables'), examVariables);
-  }, [hydrated, examVariables]);
+  }, [hydrated, examVariables, sk]);
 
   useEffect(() => {
     if (!hydrated) return;
     writeJsonStorage(sk('subject'), subject);
     writeJsonStorage(sk('bodyHtml'), bodyHtml);
     writeJsonStorage(sk('customPlainText'), customPlainText);
-  }, [hydrated, subject, bodyHtml, customPlainText]);
+  }, [hydrated, subject, bodyHtml, customPlainText, sk]);
 
   useEffect(() => {
     if (!hydrated) return;
     const metadataOnly = assets.map(({ editedDataUrl: _omit, ...rest }) => rest);
     writeJsonStorage(sk('assetsMeta'), metadataOnly);
-  }, [hydrated, assets]);
+  }, [hydrated, assets, sk]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -631,17 +340,17 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
   useEffect(() => {
     if (!hydrated) return;
     writeJsonStorage(sk('testEmail'), testEmail);
-  }, [hydrated, testEmail]);
+  }, [hydrated, testEmail, sk]);
 
   useEffect(() => {
     if (!hydrated) return;
     writeJsonStorage(sk('batchSettings'), batchSettings);
-  }, [hydrated, batchSettings]);
+  }, [hydrated, batchSettings, sk]);
 
   useEffect(() => {
     if (!hydrated) return;
     writeJsonStorage(sk('campaign'), campaign);
-  }, [hydrated, campaign]);
+  }, [hydrated, campaign, sk]);
 
   const loadStudentsForGid = useCallback(
     async (conn: ConnectionConfig, gid: string, silent = false) => {
@@ -705,11 +414,10 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
 
   const didAutoConnectRef = useRef(false);
   useEffect(() => {
-    // El módulo de estudiantes empieza vacío: no lee la hoja de suficiencia
-    if (isEst || !hydrated || !session || didAutoConnectRef.current) return;
+    if (!autoConnectSheet || isEst || !hydrated || !session || didAutoConnectRef.current) return;
     didAutoConnectRef.current = true;
     connectSheetOptions(connection, true);
-  }, [isEst, hydrated, session, connection, connectSheetOptions]);
+  }, [autoConnectSheet, isEst, hydrated, session, connection, connectSheetOptions]);
 
   const handleLoginSuccess = async (nextSession: AuthSession) => {
     setSession(nextSession);
@@ -727,7 +435,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     authService.logout();
     setSession(null);
     didAutoConnectRef.current = false;
-    setSidebarOpen(false);
   };
 
   const previewStudent = students[currentIndex] || SAMPLE_PREVIEW_STUDENT;
@@ -909,11 +616,11 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
         prev.map((item) =>
           item.id === id
             ? {
-              ...item,
-              editedDataUrl: dataUrl,
-              mimeType: file.type || 'image/png',
-              sizeBytes,
-            }
+                ...item,
+                editedDataUrl: dataUrl,
+                mimeType: file.type || 'image/png',
+                sizeBytes,
+              }
             : item
         )
       );
@@ -930,11 +637,11 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
       prev.map((item) =>
         item.id === id
           ? {
-            ...item,
-            editedDataUrl: undefined,
-            mimeType: 'image/png',
-            sizeBytes: undefined,
-          }
+              ...item,
+              editedDataUrl: undefined,
+              mimeType: 'image/png',
+              sizeBytes: undefined,
+            }
           : item
       )
     );
@@ -988,7 +695,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
 
   const handleResetTemplateAndAssets = async () => {
     if (isEst) {
-      // Solo borra lo de este módulo; la plantilla de masivos queda intacta
       await Promise.all(assets.map((a) => deleteAssetBinary(a.id)));
       setSubject('');
       setBodyHtml('');
@@ -1049,7 +755,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
 
   const sessionEmail = session?.user.email.toLowerCase() || '';
   const channel: SendChannel = isEst ? 'gmail_api' : 'apps_script';
-  /** Cuenta desde la que sale el correo: la de Google conectada o, con Apps Script, la de la sesión. */
   const sendingAccount = channel === 'gmail_api' ? gmailToken?.email || '' : sessionEmail;
 
   const channelProblem = useMemo(() => {
@@ -1066,7 +771,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     refreshSentToday();
   }, [refreshSentToday]);
 
-  // El token de Google vence a la hora: se descarta al vencer para que la UI lo muestre
   useEffect(() => {
     if (!gmailToken) return;
     const ms = gmailToken.expiresAt - Date.now();
@@ -1227,10 +931,8 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     ]
   );
 
-  /** Cuenta el envío del día y lo reporta al Panel sin esperar ni frenar el envío. */
   const afterSend = useCallback(
     (student: Student, destination: string, result: StudentStatus, isTest: boolean, index?: number) => {
-      // Masivos sigue como siempre: sin auditoría ni contador
       if (!isEst) return;
       if (result.type === 'ok') setSentToday(incrementSentToday(sendingAccount));
       const renderedSubject = renderEmail({
@@ -1263,6 +965,89 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     [isEst, sendingAccount, subject, examVariables, signature, campaign, channel]
   );
 
+  const contentSignature = useMemo(
+    () =>
+      computeContentSignature({
+        channel,
+        subject,
+        bodyHtml,
+        customPlainText,
+        examVariables,
+        assets,
+        signature,
+      }),
+    [channel, subject, bodyHtml, customPlainText, examVariables, assets, signature]
+  );
+
+  const testOk = testedSignature === contentSignature;
+
+  const tokenMinutesLeft =
+    channel === 'gmail_api' && gmailToken ? Math.max(0, Math.floor((gmailToken.expiresAt - nowTick) / 60_000)) : null;
+
+  const estimateRunMinutes = useCallback(
+    (count: number) => estimateBatchRunMinutes(count, batchSettings),
+    [batchSettings]
+  );
+
+  const pendingForChecklist = [...selected].filter((idx) => statuses[idx]?.type !== 'ok').length;
+  const estimatedRunMin = estimateRunMinutes(pendingForChecklist);
+  const remainingToday = Math.max(0, batchSettings.dailyLimit - sentToday);
+  const hasContent = subject.trim() !== '' && bodyHtml.replace(/<[^>]*>|&nbsp;/g, '').trim() !== '';
+
+  const checklist = useMemo(
+    () =>
+      buildSendChecklist({
+        channel,
+        gmailToken,
+        channelProblem,
+        tokenMinutesLeft,
+        pendingCount: pendingForChecklist,
+        estimatedRunMin,
+        assetsVerified,
+        testOk,
+        testedSignature,
+        campaign,
+        remainingToday,
+        dailyLimit: batchSettings.dailyLimit,
+        hasContent,
+      }),
+    [
+      channel,
+      gmailToken,
+      channelProblem,
+      tokenMinutesLeft,
+      pendingForChecklist,
+      estimatedRunMin,
+      assetsVerified,
+      testOk,
+      testedSignature,
+      campaign,
+      remainingToday,
+      batchSettings.dailyLimit,
+      hasContent,
+    ]
+  );
+
+  const tokenWarnedRef = useRef<{ exp: number; at: Set<number> }>({ exp: 0, at: new Set() });
+  useEffect(() => {
+    if (!gmailToken || tokenMinutesLeft === null) return;
+    const warned = tokenWarnedRef.current;
+    if (warned.exp !== gmailToken.expiresAt) {
+      tokenWarnedRef.current = { exp: gmailToken.expiresAt, at: new Set() };
+    }
+    for (const limit of [10, 3]) {
+      if (tokenMinutesLeft <= limit && !tokenWarnedRef.current.at.has(limit)) {
+        tokenWarnedRef.current.at.add(limit);
+        addToast(
+          `Tu token de Google vence en ~${tokenMinutesLeft} min. Renuévalo en «Cuenta de Gmail y firma».`,
+          'error',
+          10_000
+        );
+        break;
+      }
+    }
+  }, [gmailToken, tokenMinutesLeft, addToast]);
+
   const handleSendOne = async (index: number) => {
     const student = students[index];
     if (!student) return;
@@ -1290,10 +1075,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     }
   };
 
-  /**
-   * Espera `ms` mostrando la cuenta regresiva. Respeta Pausar (el reloj se
-   * detiene) y Detener (sale de inmediato).
-   */
   const waitWithCountdown = async (ms: number, phase: SendRunState['phase']) => {
     let remaining = ms;
     let last = Date.now();
@@ -1318,7 +1099,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     }
   };
 
-  /** Envío masivo original por Apps Script: una pausa fija entre correos. */
   const handleSendSelectedLegacy = async () => {
     const queue = students
       .map((_, index) => index)
@@ -1386,7 +1166,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
       return;
     }
 
-    // Anti-cruce: alumnos a los que alguien del equipo ya escribió hace poco
     if (batchSettings.checkRecentHours > 0) {
       setProgressText('Consultando envíos recientes en el Panel…');
       const recent = await checkRecentSends(
@@ -1435,20 +1214,20 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     }
 
     const alreadyToday = getSentToday(sendingAccount);
-    const remainingToday = Math.max(0, batchSettings.dailyLimit - alreadyToday);
-    if (remainingToday === 0) {
+    const remToday = Math.max(0, batchSettings.dailyLimit - alreadyToday);
+    if (remToday === 0) {
       addToast(`Llegaste al tope diario de ${batchSettings.dailyLimit} correos para ${sendingAccount}.`, 'error');
       return;
     }
-    if (queue.length > remainingToday) {
+    if (queue.length > remToday) {
       if (
         !window.confirm(
-          `Hoy quedan ${remainingToday} envío(s) dentro de tu tope de ${batchSettings.dailyLimit}. Se enviarán solo los primeros ${remainingToday}. ¿Continuar?`
+          `Hoy quedan ${remToday} envío(s) dentro de tu tope de ${batchSettings.dailyLimit}. Se enviarán solo los primeros ${remToday}. ¿Continuar?`
         )
       ) {
         return;
       }
-      queue = queue.slice(0, remainingToday);
+      queue = queue.slice(0, remToday);
     }
 
     const batchCount = Math.ceil(queue.length / batchSettings.batchSize);
@@ -1492,7 +1271,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
         break;
       }
 
-      // Token de Google por vencer: se pausa para renovarlo sin perder la cola
       const token = gmailTokenRef.current;
       if (channel === 'gmail_api' && (!token || token.expiresAt - Date.now() < 90_000)) {
         pauseSignalRef.current = true;
@@ -1512,7 +1290,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
       setProgressText(`${i + 1} / ${queue.length}`);
 
       if (res.type === 'error' && channel === 'gmail_api' && !readStoredToken()) {
-        // No salió: tras renovar el token se reintenta este mismo alumno
         pauseSignalRef.current = true;
         addToast('Google cerró la sesión. Renueva el token en Configuración y pulsa Reanudar.', 'error');
         await waitWhilePaused();
@@ -1592,144 +1369,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     addToast(result.message || 'Error al enviar prueba.', 'error');
   };
 
-  // Cualquier cambio en lo que sale (texto, imágenes, firma, canal) pide una prueba nueva
-  const contentSignature = useMemo(() => {
-    const raw = JSON.stringify([
-      channel,
-      subject,
-      bodyHtml,
-      customPlainText,
-      examVariables.map((v) => [v.key, v.value]),
-      assets.map((a) => [a.id, a.cid, a.name, a.placement, a.sizeBytes, a.editedDataUrl?.length ?? 0]),
-      { ...signature, logoDataUrl: signature.logoDataUrl?.length ?? 0 },
-    ]);
-    let hash = 0;
-    for (let i = 0; i < raw.length; i++) hash = (Math.imul(31, hash) + raw.charCodeAt(i)) | 0;
-    return `${raw.length}:${hash}`;
-  }, [channel, subject, bodyHtml, customPlainText, examVariables, assets, signature]);
-  const testOk = testedSignature === contentSignature;
-
-  const tokenMinutesLeft =
-    channel === 'gmail_api' && gmailToken ? Math.max(0, Math.floor((gmailToken.expiresAt - nowTick) / 60_000)) : null;
-
-  /** Minutos aproximados que tomará enviar `count` correos con los lotes configurados. */
-  const estimateRunMinutes = useCallback(
-    (count: number) => {
-      if (count <= 0) return 0;
-      const perEmailSec = (batchSettings.delayMinSec + batchSettings.delayMaxSec) / 2 + 1.5;
-      const pauses = Math.max(0, Math.ceil(count / batchSettings.batchSize) - 1) * batchSettings.batchPauseMin;
-      return Math.ceil((count * perEmailSec) / 60 + pauses);
-    },
-    [batchSettings]
-  );
-
-  const pendingForChecklist = [...selected].filter((idx) => statuses[idx]?.type !== 'ok').length;
-  const estimatedRunMin = estimateRunMinutes(pendingForChecklist);
-  const remainingToday = Math.max(0, batchSettings.dailyLimit - sentToday);
-
-  const hasContent = subject.trim() !== '' && bodyHtml.replace(/<[^>]*>|&nbsp;/g, '').trim() !== '';
-
-  const checklist = useMemo(() => {
-    const items: { id: string; state: 'ok' | 'warn' | 'error'; label: string; detail?: string }[] = [];
-    if (channel === 'gmail_api') {
-      items.push(
-        !gmailToken
-          ? { id: 'cuenta', state: 'error', label: 'Conecta tu cuenta de Google', detail: 'Cuenta de Gmail y firma → Conectar.' }
-          : channelProblem
-            ? { id: 'cuenta', state: 'error', label: 'La cuenta de Google no es la de tu sesión', detail: channelProblem }
-            : { id: 'cuenta', state: 'ok', label: `Sale desde ${gmailToken.email}` }
-      );
-      if (gmailToken && tokenMinutesLeft !== null) {
-        const corto = tokenMinutesLeft <= 10 || (pendingForChecklist > 0 && estimatedRunMin > tokenMinutesLeft);
-        items.push({
-          id: 'token',
-          state: tokenMinutesLeft <= 3 ? 'error' : corto ? 'warn' : 'ok',
-          label: `Token válido ~${tokenMinutesLeft} min`,
-          detail: corto
-            ? pendingForChecklist > 0 && estimatedRunMin > tokenMinutesLeft
-              ? `El envío tomará ~${estimatedRunMin} min: se pausará para que renueves el token.`
-              : 'Renuévalo en «Cuenta de Gmail y firma» antes de un envío largo.'
-            : undefined,
-        });
-      }
-    }
-    if (!hasContent) {
-      items.push({ id: 'contenido', state: 'error', label: 'Escribe el asunto y el mensaje', detail: 'Pestaña «Redactar mensaje».' });
-    }
-    items.push(
-      assetsVerified
-        ? { id: 'imagenes', state: 'ok', label: 'Imágenes verificadas' }
-        : { id: 'imagenes', state: 'error', label: 'Verifica las imágenes', detail: 'Paso 1, sin enviar nada.' }
-    );
-    items.push(
-      testOk
-        ? { id: 'prueba', state: 'ok', label: 'Prueba enviada con esta versión', detail: '¿La abriste y revisaste en tu bandeja?' }
-        : {
-            id: 'prueba',
-            state: 'warn',
-            label: 'Envía una prueba a tu correo',
-            detail: testedSignature ? 'Cambiaste el correo desde la última prueba.' : 'Revisa imágenes, enlaces, datos y firma.',
-          }
-    );
-    items.push(
-      pendingForChecklist > 0
-        ? {
-            id: 'destinatarios',
-            state: 'ok',
-            label: `${pendingForChecklist} destinatario(s) seleccionado(s)`,
-            detail: 'Confirma que sean la pestaña y el grupo correctos.',
-          }
-        : { id: 'destinatarios', state: 'warn', label: 'No hay destinatarios seleccionados' }
-    );
-    if (!campaign.trim()) {
-      items.push({ id: 'campania', state: 'warn', label: 'Ponle nombre a la campaña', detail: 'Así se agrupa en la auditoría.' });
-    }
-    if (pendingForChecklist > remainingToday) {
-      items.push({
-        id: 'tope',
-        state: remainingToday === 0 ? 'error' : 'warn',
-        label: `Hoy te quedan ${remainingToday} envío(s)`,
-        detail: `Tope diario: ${batchSettings.dailyLimit}.`,
-      });
-    }
-    return items;
-  }, [
-    channel,
-    gmailToken,
-    channelProblem,
-    tokenMinutesLeft,
-    pendingForChecklist,
-    estimatedRunMin,
-    assetsVerified,
-    testOk,
-    testedSignature,
-    campaign,
-    remainingToday,
-    batchSettings.dailyLimit,
-    hasContent,
-  ]);
-
-  // Avisos del token: a los 10 y a los 3 minutos de vencer
-  const tokenWarnedRef = useRef<{ exp: number; at: Set<number> }>({ exp: 0, at: new Set() });
-  useEffect(() => {
-    if (!gmailToken || tokenMinutesLeft === null) return;
-    const warned = tokenWarnedRef.current;
-    if (warned.exp !== gmailToken.expiresAt) {
-      tokenWarnedRef.current = { exp: gmailToken.expiresAt, at: new Set() };
-    }
-    for (const limit of [10, 3]) {
-      if (tokenMinutesLeft <= limit && !tokenWarnedRef.current.at.has(limit)) {
-        tokenWarnedRef.current.at.add(limit);
-        addToast(
-          `Tu token de Google vence en ~${tokenMinutesLeft} min. Renuévalo en «Cuenta de Gmail y firma».`,
-          'error',
-          10_000
-        );
-        break;
-      }
-    }
-  }, [gmailToken, tokenMinutesLeft, addToast]);
-
   const replyStats = useMemo(() => {
     const tracked = Object.values(statuses).filter((st) => st.gmailThreadId);
     return {
@@ -1753,7 +1392,6 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     setVerifyingReplies(true);
     let newReplies = 0;
     try {
-      // De 4 en 4: Gmail tolera bien ese paralelismo con gmail.readonly
       for (let i = 0; i < pending.length; i += 4) {
         const slice = pending.slice(i, i + 4);
         const results = await Promise.all(
@@ -1812,326 +1450,117 @@ const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({ workspace, onSwitchWo
     () => [...selected].filter((idx) => statuses[idx]?.type !== 'ok').length,
     [selected, statuses]
   );
-  const activeModuleDef = MODULE_DEF[activeModule];
-  const activeSubDef =
-    (SUBMODULES[activeModule] || []).find((sub) => sub.key === activeSubmodule) ||
-    SUBMODULES[activeModule][0];
 
-  if (!session) {
-    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
-  }
+  return {
+    workspace,
+    isEst,
+    session,
+    hydrated,
+    theme,
+    setTheme,
+    connection,
+    signature,
+    examVariables,
+    subject,
+    setSubject,
+    bodyHtml,
+    setBodyHtml,
+    customPlainText,
+    setCustomPlainText,
+    assets,
+    callScripts,
+    setCallScripts,
+    editingAsset,
+    setEditingAssetId,
+    sheetTabs,
+    selectedSheetGid,
+    setSelectedSheetGid,
+    loadingSheet,
+    students,
+    statuses,
+    selected,
+    setSelected,
+    currentIndex,
+    setCurrentIndex,
+    sourceTitle,
+    emptyMessage,
+    sending,
+    progressValue,
+    progressMax,
+    progressText,
+    assetsVerified,
+    verifyingAssets,
+    testEmail,
+    setTestEmail,
+    testStatus,
+    toasts,
+    addToast,
+    gmailToken,
+    gmailBusy,
+    batchSettings,
+    setBatchSettings: (patch: Partial<BatchSettings>) =>
+      setBatchSettings((prev) => sanitizeBatchSettings({ ...prev, ...patch })),
+    runState,
+    campaign,
+    setCampaign,
+    sentToday,
+    verifyingReplies,
+    previewStudent,
+    renderedPreview,
+    totalEstimatedBytes,
+    sessionEmail,
+    channel,
+    sendingAccount,
+    channelProblem,
+    inlineCount,
+    attachmentCount,
+    pendingSelectedCount,
+    checklist,
+    replyStats,
+    handleLoginSuccess,
+    handleLogout,
+    connectSheetOptions,
+    loadStudentsForGid,
+    handleUpdateConnection,
+    handleUpdateSignature,
+    handleResetSignature,
+    handleUpdateVariable,
+    handleAddVariable,
+    handleRemoveVariable,
+    handleResetVariables,
+    handleUpdateAsset,
+    handleSaveEditedAsset,
+    handleUploadAssetFiles,
+    handleReplaceAssetFile,
+    handleRestoreAssetOriginal,
+    handleRemoveAsset,
+    handleMoveAsset,
+    handleAddPreset,
+    handleResetTemplateAndAssets,
+    handleUploadExcel,
+    handleLoadDemoStudents,
+    exportCsv: () => downloadStudentsCsvReport(students, statuses),
+    handleConnectGmail,
+    handleDisconnectGmail,
+    handleVerifyAssets,
+    handleSendOne,
+    handleSendSelected,
+    handleSendTest,
+    handleVerifyReplies,
+    handleCopyText,
+    stopSending: () => {
+      stopSignalRef.current = true;
+      pauseSignalRef.current = false;
+    },
+    pauseSending: () => {
+      pauseSignalRef.current = true;
+      setRunState((prev) => ({ ...prev, phase: 'paused' }));
+    },
+    resumeSending: () => {
+      pauseSignalRef.current = false;
+      setRunState((prev) => ({ ...prev, phase: 'sending' }));
+    },
+  };
+}
 
-  return (
-    <div className={`admin-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
-      <AdminSidebar
-        activeModule={activeModule}
-        activeSubmodule={activeSubmodule}
-        onSelectModule={handleSelectModule}
-        onSelectSubmodule={handleSelectSubmodule}
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={toggleSidebarCollapsed}
-        specialistName={signature.name || session.user.name}
-        specialistRole={signature.role || session.user.role}
-        specialistEmail={signature.email || session.user.email}
-        specialistAvatarUrl={session.user.avatarUrl}
-        studentCount={students.length}
-        onOpenSignatureConfig={() => {
-          isEst ? handleSelectSubmodule('correos-estudiantes', 'estudiantes-config') : handleSelectSubmodule('correos-masivos', 'configuracion');
-          setConfigTab('signature');
-        }}
-        onLogout={handleLogout}
-      />
-
-      <div className="admin-workspace">
-        <TopBar
-          moduleLabel={activeModuleDef.label}
-          submoduleLabel={activeSubDef.label}
-          sidebarCollapsed={sidebarCollapsed}
-          onExpandSidebar={toggleSidebarCollapsed}
-          onOpenMobileSidebar={() => setSidebarOpen(true)}
-          onOpenCodeModal={() => setCodeModalOpen(true)}
-          theme={theme}
-          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          assetsVerified={assetsVerified}
-          inlineCount={inlineCount}
-          attachmentCount={attachmentCount}
-          showMailActions={isStudioSubmodule(activeSubmodule)}
-          showCodeGs={!isEst}
-        />
-
-        <main id="main-content" className="app-main">
-          {isStudioSubmodule(activeSubmodule) ? (
-            <>
-              <div className="screen-tabs-bar" role="tablist" aria-label="Pestañas de Correos de suficiencia">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === 'students'}
-                  className={`screen-tab ${studioTab === 'students' ? 'is-active' : ''}`}
-                  onClick={() => setStudioTab('students')}
-                >
-                  <Users size={15} aria-hidden="true" />
-                  <span>Destinatarios</span>
-                  <span className="tab-pill">{students.length}</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === 'compose'}
-                  className={`screen-tab ${studioTab === 'compose' ? 'is-active' : ''}`}
-                  onClick={() => setStudioTab('compose')}
-                >
-                  <Pencil size={15} aria-hidden="true" />
-                  <span>Redactar mensaje</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === 'media'}
-                  className={`screen-tab ${studioTab === 'media' ? 'is-active' : ''}`}
-                  onClick={() => setStudioTab('media')}
-                >
-                  <ImageIcon size={15} aria-hidden="true" />
-                  <span>Imágenes y medios</span>
-                  <span className="tab-pill">{inlineCount + attachmentCount}</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={studioTab === 'preview'}
-                  className={`screen-tab ${studioTab === 'preview' ? 'is-active' : ''}`}
-                  onClick={() => setStudioTab('preview')}
-                >
-                  <Eye size={15} aria-hidden="true" />
-                  <span>Vista previa y envío</span>
-                  {pendingSelectedCount > 0 && (
-                    <span className="tab-pill tab-pill-accent">{pendingSelectedCount}</span>
-                  )}
-                </button>
-              </div>
-
-              <div className="tab-stage">
-                {studioTab === 'students' && (
-                  <StudentPanel
-                    allowSheet={!isEst}
-                    students={students}
-                    statuses={statuses}
-                    selected={selected}
-                    currentIndex={currentIndex}
-                    sheetTabs={sheetTabs}
-                    selectedSheetGid={selectedSheetGid}
-                    loadingSheet={loadingSheet}
-                    sending={sending}
-                    sourceTitle={sourceTitle}
-                    emptyMessage={emptyMessage}
-                    progressValue={progressValue}
-                    progressMax={progressMax}
-                    progressText={progressText}
-                    onSelectSheetGid={(gid) => {
-                      setSelectedSheetGid(gid);
-                      writeJsonStorage('sheetGid', gid);
-                      loadStudentsForGid(connection, gid, false);
-                    }}
-                    onLoadSheet={() => {
-                      if (sheetTabs.length === 0) {
-                        connectSheetOptions(connection, false);
-                      } else {
-                        loadStudentsForGid(connection, selectedSheetGid, false);
-                      }
-                    }}
-                    onUploadFile={handleUploadExcel}
-                    onLoadDemoStudents={handleLoadDemoStudents}
-                    onExportCsv={() => downloadStudentsCsvReport(students, statuses)}
-                    onSelectCurrent={setCurrentIndex}
-                    onToggleSelect={(index) => {
-                      setSelected((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(index)) next.delete(index);
-                        else next.add(index);
-                        return next;
-                      });
-                    }}
-                    onSelectMany={(indices, mode) => {
-                      setSelected((prev) => {
-                        const next = mode === 'replace' ? new Set<number>() : new Set(prev);
-                        indices.forEach((idx) => {
-                          if (mode === 'remove') next.delete(idx);
-                          else next.add(idx);
-                        });
-                        return next;
-                      });
-                    }}
-                    onClearSelection={() => {
-                      setSelected(new Set());
-                      addToast('Selección limpiada.');
-                    }}
-                    onSendOne={handleSendOne}
-                    onSendSelected={handleSendSelected}
-                    onStopSending={() => {
-                      stopSignalRef.current = true;
-                      pauseSignalRef.current = false;
-                    }}
-                  />
-                )}
-
-                {(studioTab === 'compose' || studioTab === 'media' || studioTab === 'preview') && (
-                  <EmailComposer
-                    view={studioTab}
-                    subject={subject}
-                    bodyHtml={bodyHtml}
-                    customPlainText={customPlainText}
-                    examVariables={examVariables}
-                    assets={assets}
-                    totalEstimatedBytes={totalEstimatedBytes}
-                    students={students}
-                    currentIndex={currentIndex}
-                    pendingSelectedCount={pendingSelectedCount}
-                    sending={sending}
-                    progressValue={progressValue}
-                    progressMax={progressMax}
-                    progressText={progressText}
-                    previewStudent={previewStudent}
-                    hasLoadedStudents={students.length > 0}
-                    senderName={connection.senderName}
-                    rendered={renderedPreview}
-                    testEmail={testEmail}
-                    testStatus={testStatus}
-                    verifyingAssets={verifyingAssets}
-                    assetsVerified={assetsVerified}
-                    onSelectStudentIndex={setCurrentIndex}
-                    onRequestView={(v) => setStudioTab(v)}
-                    onChangeSubject={setSubject}
-                    onChangeBodyHtml={setBodyHtml}
-                    onChangeCustomPlainText={setCustomPlainText}
-                    onResetTemplate={handleResetTemplateAndAssets}
-                    onEditAsset={(asset) => setEditingAssetId(asset.id)}
-                    onUpdateAsset={handleUpdateAsset}
-                    onRemoveAsset={handleRemoveAsset}
-                    onMoveAsset={handleMoveAsset}
-                    onUploadFiles={handleUploadAssetFiles}
-                    onReplaceAssetFile={handleReplaceAssetFile}
-                    onRestoreAssetOriginal={handleRestoreAssetOriginal}
-                    onAddPreset={handleAddPreset}
-                    onChangeTestEmail={setTestEmail}
-                    onSendTest={handleSendTest}
-                    onSendSelected={handleSendSelected}
-                    onStopSending={() => {
-                      stopSignalRef.current = true;
-                      pauseSignalRef.current = false;
-                    }}
-                    onVerifyAssets={handleVerifyAssets}
-                    onCopyPlainText={handleCopyText}
-                    channel={channel}
-                    mode={workspace}
-                    gmailEmail={channel === 'gmail_api' ? gmailToken?.email || null : sendingAccount}
-                    channelProblem={channelProblem}
-                    onOpenChannelConfig={() => {
-                      isEst ? handleSelectSubmodule('correos-estudiantes', 'estudiantes-config') : handleSelectSubmodule('correos-masivos', 'configuracion');
-                      setConfigTab('connection');
-                    }}
-                    batchSettings={batchSettings}
-                    onChangeBatchSettings={(patch) => setBatchSettings((prev) => sanitizeBatchSettings({ ...prev, ...patch }))}
-                    runState={runState}
-                    onPauseSending={() => {
-                      pauseSignalRef.current = true;
-                      setRunState((prev) => ({ ...prev, phase: 'paused' }));
-                    }}
-                    onResumeSending={() => {
-                      pauseSignalRef.current = false;
-                      setRunState((prev) => ({ ...prev, phase: 'sending' }));
-                    }}
-                    sentToday={sentToday}
-                    campaign={campaign}
-                    onChangeCampaign={setCampaign}
-                    replyStats={replyStats}
-                    checklist={checklist}
-                    verifyingReplies={verifyingReplies}
-                    onVerifyReplies={handleVerifyReplies}
-                  />
-                )}
-              </div>
-            </>
-          ) : isConfigSubmodule(activeSubmodule) ? (
-            <div className="tab-stage">
-              <ConfigDrawer
-                mode={workspace}
-                activeTab={configTab}
-                onChangeTab={setConfigTab}
-                connection={connection}
-                onUpdateConnection={handleUpdateConnection}
-                examVariables={examVariables}
-                onUpdateVariable={handleUpdateVariable}
-                onAddVariable={handleAddVariable}
-                onRemoveVariable={handleRemoveVariable}
-                onResetVariables={handleResetVariables}
-                signature={signature}
-                onUpdateSignature={handleUpdateSignature}
-                onResetSignature={handleResetSignature}
-                onOpenCodeModal={() => setCodeModalOpen(true)}
-                sessionEmail={sessionEmail}
-                gmailToken={gmailToken}
-                gmailBusy={gmailBusy}
-                envClientId={import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || ''}
-                sentToday={sentToday}
-                onConnectGmail={handleConnectGmail}
-                onDisconnectGmail={handleDisconnectGmail}
-              />
-            </div>
-          ) : activeSubmodule === 'atributos' ? (
-            <div className="tab-stage">
-              <ExcelAtributosPanel onCopyText={handleCopyText} onError={(message) => addToast(message, 'error')} />
-            </div>
-          ) : (
-            <div className="tab-stage">
-              <CallScriptsPanel
-                scripts={callScripts}
-                student={previewStudent}
-                hasLoadedStudents={students.length > 0}
-                examVariables={examVariables}
-                signature={signature}
-                onUpdateScript={(id, body) =>
-                  setCallScripts((prev) =>
-                    prev.map((item) => (item.id === id ? { ...item, body } : item))
-                  )
-                }
-                onResetScripts={() => {
-                  setCallScripts(DEFAULT_CALL_SCRIPTS);
-                  addToast('Guiones de llamada restaurados.', 'success');
-                }}
-                onCopyText={handleCopyText}
-              />
-            </div>
-          )}
-        </main>
-      </div>
-
-      {editingAsset && (
-        <ImageEditorModal
-          asset={editingAsset}
-          onClose={() => setEditingAssetId(null)}
-          onSave={handleSaveEditedAsset}
-        />
-      )}
-
-      {codeModalOpen && (
-        <CodeGsModal
-          onClose={() => setCodeModalOpen(false)}
-          onCopied={() => addToast('Code.gs copiado al portapapeles.', 'success')}
-        />
-      )}
-
-      <div className="toast-wrap" aria-live="polite">
-        {toasts.map((item) => (
-          <div key={item.id} className={`toast toast-${item.type}`}>
-            {item.message}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
+export type StudioWorkspaceState = ReturnType<typeof useStudioWorkspace>;

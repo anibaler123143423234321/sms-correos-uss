@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { estimateDataUrlBytes, formatBytes } from '../lib/imageUtils';
 import type { CanvasAnnotation, CanvasTool, EmailAsset, ImageAdjustments } from '../lib/types';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface ImageEditorModalProps {
   asset: EmailAsset;
@@ -671,13 +672,23 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     link.click();
   };
 
+  useModalA11y(onClose);
+
   return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Editor de imagen: ${asset.title}`}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="image-editor-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="editor-modal">
         <header className="editor-modal-header">
           <div className="editor-modal-title">
             <span className="eyebrow">Estudio visual interactivo</span>
-            <h2>{asset.title}</h2>
+            <h2 id="image-editor-modal-title">{asset.title}</h2>
           </div>
 
           <div className="editor-modal-history">

@@ -42,7 +42,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
   return (
     <div className="login-shell">
-      <section className="login-brand-pane" aria-hidden="true">
+      <aside className="login-brand-pane" aria-hidden="true">
         <div
           className="login-bg-photo"
           style={{ backgroundImage: `url('${CAMPUS_IMAGE}')` }}
@@ -59,51 +59,51 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
         <div className="login-brand-hero">
           <span className="login-badge">Panel administrativo CINF</span>
-          <h1>Gestión de comunicaciones y correos masivos</h1>
+          <p className="login-brand-title">Gestión de comunicaciones y correos masivos</p>
           <p>
             Inicia sesión con tu cuenta del Panel Administrativo USS para acceder a los módulos y
             cargar automáticamente tu nombre, cargo y firma institucional.
           </p>
 
-          <div className="login-metrics">
-            <div>
+          <ul className="login-metrics">
+            <li>
               <strong>Acceso unificado</strong>
               <span>Misma cuenta del Panel Admin</span>
-            </div>
-            <div>
+            </li>
+            <li>
               <strong>Editor visual</strong>
               <span>Formato Word e imágenes</span>
-            </div>
-            <div>
+            </li>
+            <li>
               <strong>Firma automática</strong>
               <span>Sincronizada a tu perfil</span>
-            </div>
-          </div>
+            </li>
+          </ul>
         </div>
 
         <p className="login-brand-foot">
-          Calle Elías Aguirre 933, Chiclayo · centro.informatica@uss.edu.pe
+          Chiclayo · centro.informatica@uss.edu.pe
         </p>
-      </section>
+      </aside>
 
-      <main className="login-form-pane">
-        <div className="login-card">
-          <div className="login-mobile-brand">
-            <div className="login-uss-mark">USS</div>
+      <main id="main-content" className="login-form-pane">
+        <article className="login-card">
+          <header className="login-mobile-brand">
+            <div className="login-uss-mark" aria-hidden="true">USS</div>
             <div>
               <strong>Centro de Informática</strong>
               <span>Panel administrativo</span>
             </div>
-          </div>
+          </header>
 
-          <div className="login-heading">
+          <header className="login-heading">
             <div className="login-shield-row">
               <ShieldCheck size={16} aria-hidden="true" />
               <span>Acceso exclusivo para personal autorizado</span>
             </div>
-            <h2>Iniciar sesión</h2>
+            <h1>Iniciar sesión</h1>
             <p>Usa tu correo institucional y contraseña registrados en el Panel Administrativo.</p>
-          </div>
+          </header>
 
           {error && (
             <div className="login-error" role="alert">
@@ -149,8 +149,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   className="login-eye-btn"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={showPassword}
                 >
-                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
                 </button>
               </div>
             </div>
@@ -165,11 +166,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             </button>
           </form>
 
-          <p className="login-footnote">
+          <footer className="login-footnote">
             Las cuentas son administradas desde <strong>Usuarios y roles</strong> del Panel de
             Administración CINF.
-          </p>
-        </div>
+          </footer>
+        </article>
       </main>
     </div>
   );

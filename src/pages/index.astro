@@ -1,9 +1,8 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import { EmailStudioApp } from '../components/EmailStudioApp';
-import '../styles/studio.css';
+import AppPageLayout from '../layouts/AppPageLayout.astro';
+import { FlyerEntryBridge } from '../features/flyer-bridge/FlyerEntryBridge';
 ---
 
-<Layout>
-  <EmailStudioApp client:only="react" />
-</Layout>
+<AppPageLayout>
+  <FlyerEntryBridge client:only="react" />
+</AppPageLayout>

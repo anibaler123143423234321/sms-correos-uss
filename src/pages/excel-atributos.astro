@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../layouts/AppPageLayout.astro';
+import { ExcelAttributesPage } from '../features/excel-attributes/ExcelAttributesPage';
+---
+
+<AppPageLayout
+  title="Atributos desde Excel · Correos USS"
+  description="Carga cualquier Excel o CSV y convierte cada columna en un atributo."
+>
+  <ExcelAttributesPage client:only="react" />
+</AppPageLayout>

@@ -61,9 +61,15 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <div className="topbar-title-block">
             <nav className="topbar-breadcrumb" aria-label="Ruta actual">
-              <span>{moduleLabel}</span>
-              <ChevronRight size={13} aria-hidden="true" />
-              <span className="crumb-current">{submoduleLabel}</span>
+              <ol>
+                <li><span>{moduleLabel}</span></li>
+                <li aria-hidden="true" className="crumb-sep">
+                  <ChevronRight size={13} />
+                </li>
+                <li aria-current="page" className="crumb-current">
+                  {submoduleLabel}
+                </li>
+              </ol>
             </nav>
             <h1>{submoduleLabel}</h1>
           </div>

@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { StudioMailPage } from '../../features/studio/StudioMailPage';
+---
+
+<AppPageLayout
+  title="Correos de suficiencia · Correos USS"
+  description="Estudio de envío masivo, editor tipo Word y editor de imágenes para Computación III."
+>
+  <StudioMailPage client:only="react" moduleKey="correos-masivos" submoduleKey="suficiencia" />
+</AppPageLayout>

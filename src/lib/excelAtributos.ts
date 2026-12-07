@@ -59,7 +59,8 @@ const NUMERO = /^-?[\d\s.,]+%?$/;
 function tipoDe(valores: string[]): TipoAtributo {
   if (!valores.length) return 'vacio';
   const todos = (prueba: (v: string) => boolean) => valores.every(prueba);
-  if (todos((v) => isValidEmail(v))) return 'correo';
+  // Una columna de correos suele traer algún dato mal escrito: basta con la mayoría
+  if (valores.filter((v) => isValidEmail(v)).length >= valores.length * 0.8) return 'correo';
   if (todos((v) => FECHA.test(v))) return 'fecha';
   if (todos((v) => NUMERO.test(v) && /\d/.test(v))) return 'numero';
   return 'texto';
@@ -155,4 +156,93 @@ export function descargarAtributosCsv(leido: ExcelLeido): void {
   enlace.download = `atributos-${leido.archivo.replace(/\.[^.]+$/, '')}.csv`;
   enlace.click();
   URL.revokeObjectURL(url);
+}
+
+export type FilaExcel = ExcelLeido['filas'][number];
+
+/** Filtro de una columna como el de Excel: los valores marcados que se muestran. */
+export type Filtros = Record<string, Set<string>>;
+
+export interface Orden {
+  clave: string;
+  sentido: 'asc' | 'desc';
+}
+
+const FECHA_DMA = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/;
+
+/** Valor comparable: los números y fechas se ordenan por su valor, no como texto. */
+function valorOrdenable(valor: string, tipo: TipoAtributo): number | string {
+  if (tipo === 'numero') {
+    const n = Number(valor.replace(/\s/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.').replace('%', ''));
+    return Number.isNaN(n) ? valor : n;
+  }
+  if (tipo === 'fecha') {
+    const dma = FECHA_DMA.exec(valor);
+    if (dma) {
+      const anio = dma[3].length === 2 ? 2000 + Number(dma[3]) : Number(dma[3]);
+      return anio * 10000 + Number(dma[2]) * 100 + Number(dma[1]);
+    }
+    const iso = Date.parse(valor);
+    return Number.isNaN(iso) ? valor : iso;
+  }
+  return valor;
+}
+
+const comparador = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+export function compararValores(a: string, b: string, tipo: TipoAtributo): number {
+  // Como en Excel, las celdas vacías quedan al final en ambos sentidos
+  if (!a || !b) return a ? -1 : b ? 1 : 0;
+  const va = valorOrdenable(a, tipo);
+  const vb = valorOrdenable(b, tipo);
+  if (typeof va === 'number' && typeof vb === 'number') return va - vb;
+  return comparador.compare(String(va), String(vb));
+}
+
+export function pasaFiltros(fila: FilaExcel, filtros: Filtros, excepto?: string): boolean {
+  return Object.entries(filtros).every(
+    ([clave, permitidos]) => clave === excepto || permitidos.has(fila.valores[clave] || '')
+  );
+}
+
+export function filasVisibles(leido: ExcelLeido, filtros: Filtros, orden: Orden | null): FilaExcel[] {
+  const filas = leido.filas.filter((fila) => pasaFiltros(fila, filtros));
+  if (!orden) return filas;
+  const tipo = leido.atributos.find((a) => a.clave === orden.clave)?.tipo || 'texto';
+  const signo = orden.sentido === 'asc' ? 1 : -1;
+  return [...filas].sort((x, y) => {
+    const a = x.valores[orden.clave] || '';
+    const b = y.valores[orden.clave] || '';
+    if (!a || !b) return compararValores(a, b, tipo);
+    return signo * compararValores(a, b, tipo) || x.fila - y.fila;
+  });
+}
+
+/** Valores distintos de una columna entre las filas que dejan pasar los demás filtros. */
+export function valoresDeColumna(
+  leido: ExcelLeido,
+  clave: string,
+  filtros: Filtros
+): { valor: string; cuenta: number }[] {
+  const cuentas = new Map<string, number>();
+  for (const fila of leido.filas) {
+    if (!pasaFiltros(fila, filtros, clave)) continue;
+    const valor = fila.valores[clave] || '';
+    cuentas.set(valor, (cuentas.get(valor) || 0) + 1);
+  }
+  const tipo = leido.atributos.find((a) => a.clave === clave)?.tipo || 'texto';
+  return [...cuentas.entries()]
+    .map(([valor, cuenta]) => ({ valor, cuenta }))
+    .sort((a, b) => compararValores(a.valor, b.valor, tipo));
+}
+
+/** La columna de correo más probable: la institucional (@uss.edu.pe) antes que la personal. */
+export function columnaDeCorreo(leido: ExcelLeido): string {
+  const puntaje = (a: Atributo) => {
+    const valores = leido.filas.map((f) => f.valores[a.clave]).filter(Boolean);
+    const uss = valores.filter((v) => /@uss\.edu\.pe\s*$/i.test(v)).length / Math.max(1, valores.length);
+    return uss + (/institucional|uss/i.test(a.columna) ? 1 : 0) + a.llenos / Math.max(1, leido.filas.length);
+  };
+  const correos = leido.atributos.filter((a) => a.tipo === 'correo');
+  return correos.sort((a, b) => puntaje(b) - puntaje(a))[0]?.clave || '';
 }

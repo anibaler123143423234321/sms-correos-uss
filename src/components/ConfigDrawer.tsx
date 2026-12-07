@@ -92,12 +92,14 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
 
   return (
     <section className="panel fill-panel config-full-panel" aria-label="Configuración general, variables y firma">
-      <div className="panel-header compact-header">
+      <header className="panel-header compact-header">
         <div className="config-tabs" role="tablist" aria-label="Secciones de configuración">
           <button
+            id="config-tab-signature"
             type="button"
             role="tab"
             aria-selected={activeTab === 'signature'}
+            aria-controls="config-tabpanel"
             className={`seg-btn ${activeTab === 'signature' ? 'is-active' : ''}`}
             onClick={() => onChangeTab('signature')}
           >
@@ -105,9 +107,11 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
             <span>Firma institucional</span>
           </button>
           <button
+            id="config-tab-variables"
             type="button"
             role="tab"
             aria-selected={activeTab === 'variables'}
+            aria-controls="config-tabpanel"
             className={`seg-btn ${activeTab === 'variables' ? 'is-active' : ''}`}
             onClick={() => onChangeTab('variables')}
           >
@@ -115,9 +119,11 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
             <span>{isGmail ? 'Variables propias' : 'Variables del examen'} ({examVariables.length})</span>
           </button>
           <button
+            id="config-tab-connection"
             type="button"
             role="tab"
             aria-selected={activeTab === 'connection'}
+            aria-controls="config-tabpanel"
             className={`seg-btn ${activeTab === 'connection' ? 'is-active' : ''}`}
             onClick={() => onChangeTab('connection')}
           >
@@ -132,9 +138,14 @@ export const ConfigDrawer: React.FC<ConfigDrawerProps> = ({
             <span>Ver Code.gs</span>
           </button>
         )}
-      </div>
+      </header>
 
-      <div className="panel-scroll-body config-scroll-body">
+      <div
+        id="config-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`config-tab-${activeTab}`}
+        className="panel-scroll-body config-scroll-body"
+      >
         {activeTab === 'connection' && (
           <div className="config-panel-grid">
             {isGmail && (

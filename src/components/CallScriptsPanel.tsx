@@ -45,23 +45,24 @@ export const CallScriptsPanel: React.FC<CallScriptsPanelProps> = ({
 
   return (
     <section className="scripts-layout" aria-label="Guiones interactivos de llamada">
-      <aside className="panel scripts-sidebar">
-        <div className="panel-header">
+      <aside className="panel scripts-sidebar" aria-labelledby="scripts-sidebar-title">
+        <header className="panel-header">
           <div>
             <span className="eyebrow">Atención telefónica</span>
-            <h2>Guiones de llamada</h2>
+            <h2 id="scripts-sidebar-title">Guiones de llamada</h2>
           </div>
           <button type="button" className="btn-small btn-quiet" onClick={onResetScripts}>
             <RotateCcw size={13} aria-hidden="true" />
             <span>Restaurar</span>
           </button>
-        </div>
+        </header>
 
-        <div className="scripts-list">
+        <nav className="scripts-list" aria-label="Seleccionar guion telefónico">
           {scripts.map((item) => (
             <button
               key={item.id}
               type="button"
+              aria-pressed={item.id === currentScript.id}
               className={`script-list-item ${item.id === currentScript.id ? 'is-active' : ''}`}
               onClick={() => {
                 setSelectedId(item.id);
@@ -75,7 +76,7 @@ export const CallScriptsPanel: React.FC<CallScriptsPanelProps> = ({
               </div>
             </button>
           ))}
-        </div>
+        </nav>
 
         <div className="script-student-box">
           <div className="script-student-head">
@@ -88,15 +89,16 @@ export const CallScriptsPanel: React.FC<CallScriptsPanelProps> = ({
         </div>
       </aside>
 
-      <article className="panel scripts-main">
-        <div className="panel-header">
+      <article className="panel scripts-main" aria-labelledby="active-script-title">
+        <header className="panel-header">
           <div>
             <span className="eyebrow">{currentScript.audience}</span>
-            <h2>{currentScript.title}</h2>
+            <h2 id="active-script-title">{currentScript.title}</h2>
           </div>
           <div className="panel-actions">
             <button
               type="button"
+              aria-pressed={editing}
               className={`btn-small ${editing ? 'btn-primary' : 'btn-quiet'}`}
               onClick={() => setEditing((prev) => !prev)}
             >
@@ -108,7 +110,7 @@ export const CallScriptsPanel: React.FC<CallScriptsPanelProps> = ({
               <span>{copied ? 'Copiado' : 'Copiar guion'}</span>
             </button>
           </div>
-        </div>
+        </header>
 
         <div className="scripts-content">
           {editing ? (
@@ -131,10 +133,10 @@ export const CallScriptsPanel: React.FC<CallScriptsPanelProps> = ({
                 const headingMatch = lines[0]?.match(/^\*\*(.+?)\*\*$/);
                 if (headingMatch) {
                   return (
-                    <div className="script-block" key={idx}>
+                    <section className="script-block" key={idx}>
                       <h3>{headingMatch[1]}</h3>
                       <p>{lines.slice(1).join('\n')}</p>
-                    </div>
+                    </section>
                   );
                 }
                 return (

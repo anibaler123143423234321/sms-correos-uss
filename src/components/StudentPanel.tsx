@@ -172,11 +172,11 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
   };
 
   return (
-    <section className="panel fill-panel student-panel" aria-label="Lista de estudiantes">
-      <div className="panel-header compact-header">
+    <section className="panel fill-panel student-panel" aria-labelledby="students-panel-title">
+      <header className="panel-header compact-header">
         <div>
           <span className="eyebrow">Destinatarios</span>
-          <h2>Estudiantes</h2>
+          <h2 id="students-panel-title">Estudiantes</h2>
         </div>
 
         <div className="panel-actions">
@@ -225,7 +225,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
             <span>CSV</span>
           </button>
         </div>
-      </div>
+      </header>
 
       <div
         className={`dropzone ${dragOver ? 'is-dragover' : ''}`}
@@ -293,30 +293,31 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
         </div>
       </div>
 
-      <div className="stats-grid">
-        <div className="stat-card">
+      <ul className="stats-grid" aria-label="Resumen de destinatarios">
+        <li className="stat-card">
           <strong>{students.length}</strong>
           <span>Cargados</span>
-        </div>
-        <div className="stat-card stat-selected">
+        </li>
+        <li className="stat-card stat-selected">
           <strong>{selected.size}</strong>
           <span>Seleccionados</span>
-        </div>
-        <div className="stat-card stat-sent">
+        </li>
+        <li className="stat-card stat-sent">
           <strong>{stats.sentCount}</strong>
           <span>Enviados</span>
-        </div>
-        <div className="stat-card stat-error">
+        </li>
+        <li className="stat-card stat-error">
           <strong>{stats.errorCount}</strong>
           <span>Con error</span>
-        </div>
-      </div>
+        </li>
+      </ul>
 
       <div className="filters-row" role="group" aria-label="Filtrar estudiantes">
         {FILTER_OPTIONS.map((item) => (
           <button
             key={item.id}
             type="button"
+            aria-pressed={filter === item.id}
             className={`filter-chip ${filter === item.id ? 'is-active' : ''}`}
             onClick={() => setFilter(item.id)}
           >
@@ -325,7 +326,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
         ))}
       </div>
 
-      <div className="toolbar">
+      <div className="toolbar" role="search" aria-label="Buscar y seleccionar estudiantes">
         <div className="search-box">
           <Search size={15} className="search-icon" aria-hidden="true" />
           <input
@@ -404,15 +405,16 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
       </div>
 
       <div className="progress-row">
-        <progress value={progressValue} max={Math.max(1, progressMax)} />
-        <span className="progress-label">{progressText}</span>
+        <progress value={progressValue} max={Math.max(1, progressMax)} aria-label="Progreso de envío" />
+        <span className="progress-label" aria-live="polite">{progressText}</span>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap" role="region" aria-label="Tabla de estudiantes" tabIndex={0}>
         <table>
+          <caption className="sr-only">Lista de estudiantes destinatarios</caption>
           <thead>
             <tr>
-              <th className="col-check">
+              <th scope="col" className="col-check">
                 <input
                   id="selectAllVisible"
                   name="selectAllVisible"
@@ -426,12 +428,12 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
                   aria-label="Seleccionar todos los visibles"
                 />
               </th>
-              <th>Fila</th>
-              <th>Estudiante</th>
-              <th>Escuela</th>
-              <th>Correo</th>
-              <th>Estado</th>
-              <th>Acción</th>
+              <th scope="col">Fila</th>
+              <th scope="col">Estudiante</th>
+              <th scope="col">Escuela</th>
+              <th scope="col">Correo</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acción</th>
             </tr>
           </thead>
           <tbody>

@@ -1,0 +1,717 @@
+/* ==========================================================================
+   Responsive Breakpoints + Container Queries (1440px → 320px)
+   ========================================================================== */
+
+/* Container queries sobre .app-main: reaccionan al ancho real con/sin sidebar */
+@container (max-width: 1020px) {
+  .workspace-grid,
+  .sig-studio,
+  .preview-screen-grid,
+  .media-full-panel .asset-list {
+    grid-template-columns: 1fr;
+  }
+
+  /* Evita recortes cuando preview-screen-grid se apila dentro de un desktop <= 1280px */
+  .preview-screen-grid {
+    overflow-y: auto;
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
+
+  .preview-screen-grid > .preview-main-col,
+  .preview-screen-grid > .preview-side-col {
+    flex: none;
+    overflow: visible;
+  }
+
+  .preview-screen-grid .panel-scroll-body {
+    overflow: visible;
+  }
+
+  .sig-preview-sticky {
+    position: static;
+  }
+
+  .config-panel-grid,
+  .variables-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .add-var-row,
+  .ribbon-link-form,
+  .social-add-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .social-edit-row {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .social-edit-row > input[type='url'] {
+    grid-column: 2 / -2;
+  }
+}
+
+@container (max-width: 840px) {
+  .scripts-layout {
+    grid-template-columns: 1fr;
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+
+  .scripts-sidebar,
+  .scripts-main {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+/* Modal de edición de imagen en laptops compactas */
+@media (max-width: 1180px) {
+  .editor-modal-body {
+    grid-template-columns: 64px minmax(0, 1fr) 250px;
+  }
+}
+
+/* Excel: plantilla apilada en pantallas medianas */
+@media (max-width: 1100px) {
+  .xl-plantilla-cuerpo {
+    grid-template-columns: 1fr;
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+
+  .xl-plantilla-editor {
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .xl-plantilla-lado {
+    overflow: visible;
+  }
+}
+
+/* Tablet y menores (< 1024px, alineado con el colapso del sidebar fijo):
+   libera el layout de altura fija 100dvh para scroll vertical natural sin recortes */
+@media (max-width: 1023px) {
+  .admin-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    overflow-x: clip;
+  }
+
+  .admin-workspace,
+  .app-main,
+  .tab-stage,
+  .fill-panel,
+  .preview-screen-grid,
+  .scripts-layout,
+  .atributos-panel,
+  .xl-plantilla-cuerpo {
+    height: auto;
+    overflow: visible;
+  }
+
+  .fill-panel,
+  .preview-main-col,
+  .preview-side-col,
+  .scripts-sidebar,
+  .scripts-main {
+    flex: none;
+  }
+
+  .panel-scroll-body {
+    overflow: visible;
+  }
+
+  .student-panel .table-wrap {
+    max-height: min(62vh, 500px);
+  }
+
+  .compose-editor-fill {
+    overflow: visible;
+  }
+
+  .compose-editor-fill .word-canvas {
+    min-height: 300px;
+    max-height: 520px;
+  }
+
+  .workspace-topbar-inner {
+    padding: 10px 16px;
+  }
+
+  .scripts-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .atributos-panel .xl-hoja {
+    flex: none;
+    height: min(64vh, 600px);
+    min-height: 320px;
+  }
+}
+
+/* Modal editor de imagen apilado en tablet vertical y móvil */
+@media (max-width: 900px) {
+  .editor-modal-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(260px, 1fr) auto;
+    overflow-y: auto;
+  }
+
+  .editor-tools-rail {
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+
+  .tool-btn {
+    min-width: 58px;
+    min-height: 44px;
+  }
+
+  .tool-divider {
+    width: 1px;
+    height: 30px;
+  }
+
+  .editor-inspector {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow-y: visible;
+  }
+}
+
+/* Tablet vertical (<= 768px) */
+@media (max-width: 768px) {
+  .verify-pill {
+    display: none;
+  }
+
+  .preview-envelope.is-mobile {
+    max-width: 100%;
+  }
+
+  .xl-plantilla-movil {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 10px 16px 0;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-soft);
+  }
+
+  .xl-plantilla-movil button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .xl-plantilla-movil button.is-active {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .xl-plantilla-cuerpo[data-pantalla='editar'] .xl-plantilla-lado,
+  .xl-plantilla-cuerpo[data-pantalla='vista'] .xl-plantilla-editor {
+    display: none;
+  }
+
+  .xl-plantilla-editor {
+    border-bottom: 0;
+  }
+
+  .xl-pasos {
+    order: -1;
+    width: 100%;
+  }
+}
+
+/* Móvil (<= 640px) */
+@media (max-width: 640px) {
+  .workspace-topbar-inner {
+    padding: 8px 12px;
+    gap: 10px;
+  }
+
+  .topbar-title-block h1 {
+    font-size: 15.5px;
+  }
+
+  .app-main {
+    padding: 10px 12px 32px;
+    gap: 10px;
+  }
+
+  .topbar-breadcrumb,
+  .top-btn-label {
+    display: none;
+  }
+
+  /* Las 4 pestañas principales siempre visibles en grilla 2x2 sin recorte horizontal */
+  .screen-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    overflow: visible;
+  }
+
+  .screen-tab {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 12px;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .screen-tab > span:first-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tabs de vista previa (HTML / Texto plano) en 2 columnas limpias */
+  .preview-main-col .config-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .preview-main-col .config-tabs .seg-btn {
+    padding: 6px 8px;
+    font-size: 12px;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* En configuración, las pestañas se envuelven en pills compactas */
+  .config-full-panel .config-tabs {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .config-full-panel .config-tabs .seg-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  /* En editor Word móvil: sin separadores huérfanos y tira de variables compacta */
+  .ribbon-sep {
+    display: none;
+  }
+
+  .word-ribbon {
+    gap: 6px;
+  }
+
+  .word-insert-strip .variable-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+
+  .word-insert-strip .variable-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .word-insert-strip .var-chip {
+    flex-shrink: 0;
+  }
+
+  /* Filtros visibles sin recorte en el borde derecho */
+  .filters-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .panel-header,
+  .compact-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .panel-actions {
+    width: 100%;
+  }
+
+  .sheet-picker {
+    flex: 1 1 100%;
+  }
+
+  .sheet-picker select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .student-panel .dropzone,
+  .dropzone {
+    margin: 10px 12px;
+    padding: 10px 12px;
+  }
+
+  .dropzone-left {
+    flex-basis: 100%;
+  }
+
+  .dropzone-title {
+    white-space: normal;
+  }
+
+  .dropzone-actions {
+    width: 100%;
+  }
+
+  .dropzone-actions button {
+    flex: 1 1 auto;
+  }
+
+  .stats-grid,
+  .student-panel .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0 12px 10px;
+  }
+
+  .filters-row,
+  .toolbar,
+  .progress-row {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .search-box {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .toolbar-buttons {
+    width: 100%;
+  }
+
+  .toolbar-buttons > button {
+    flex: 1 1 auto;
+  }
+
+  .compose-top-bar {
+    padding: 10px 12px;
+  }
+
+  .compose-top-actions {
+    width: 100%;
+  }
+
+  .compose-top-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .compose-editor-fill {
+    padding: 10px 12px;
+  }
+
+  .panel-scroll-body {
+    padding: 12px;
+  }
+
+  .scripts-content {
+    padding: 14px 12px;
+  }
+
+  .preview-html-body {
+    padding: 12px;
+  }
+
+  .preview-meta > div {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .attachment-card {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .attachment-card > button {
+    grid-column: 1 / -1;
+  }
+
+  .config-panel-grid,
+  .variables-grid,
+  .add-var-row,
+  .gallery-grid,
+  .asset-details-grid,
+  .sig-fields-grid,
+  .social-edit-row,
+  .social-add-row,
+  .ribbon-link-form {
+    grid-template-columns: 1fr;
+  }
+
+  .social-edit-row > input[type='url'] {
+    grid-column: auto;
+  }
+
+  .emoji-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .asset-main {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .asset-thumb-btn {
+    width: 100%;
+    height: 112px;
+  }
+
+  .placement-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .place-btn {
+    white-space: nowrap;
+    padding: 6px;
+    font-size: 11.5px;
+  }
+
+  .asset-quick-actions {
+    width: 100%;
+  }
+
+  .asset-quick-actions .btn-xs {
+    flex: 1 1 auto;
+  }
+
+  .plain-img-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .plain-img-row > button:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Tap targets táctiles cómodos sin romper botones compactos de toolbars/swatches */
+  .btn-primary,
+  .btn-secondary,
+  .btn-accent,
+  .btn-quiet,
+  .btn-danger,
+  .btn-small,
+  .screen-tab,
+  .seg-btn,
+  .filter-chip {
+    min-height: 40px;
+  }
+
+  .btn-xs {
+    min-height: 36px;
+  }
+
+  /* Solo tablas de datos requieren ancho mínimo scrollable; nunca las tablas HTML embebidas en firmas/correos */
+  .student-panel table {
+    min-width: 640px;
+  }
+
+  .atributos-tabla {
+    min-width: 560px;
+  }
+
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .editor-modal,
+  .code-modal {
+    max-height: calc(100dvh - 16px);
+    border-radius: 12px;
+  }
+
+  .editor-modal-header,
+  .editor-modal-footer {
+    padding: 10px 12px;
+  }
+
+  /* Excel móvil */
+  .xl-stats {
+    gap: 8px;
+  }
+
+  .xl-stats .stat-card {
+    padding: 8px 10px;
+  }
+
+  .xl-envio {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0 12px 10px;
+  }
+
+  .xl-envio-correo {
+    flex-wrap: wrap;
+  }
+
+  .xl-envio-correo select {
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    min-height: 42px;
+  }
+
+  .xl-modo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .xl-modo button {
+    justify-content: center;
+    min-height: 38px;
+  }
+
+  .xl-barra {
+    flex-wrap: wrap;
+    margin: 0 12px 8px;
+  }
+
+  .xl-contenido {
+    flex: 1 1 calc(100% - 82px);
+  }
+
+  .xl-barra-botones {
+    width: 100%;
+  }
+
+  .xl-barra-botones > * {
+    flex: 1;
+  }
+
+  .xl-barra-botones .xl-menu > button {
+    width: 100%;
+  }
+
+  .xl-menu-lista {
+    left: 0;
+    right: auto;
+    width: min(320px, calc(100vw - 40px));
+  }
+
+  .xl-hoja .xl-flecha {
+    min-height: 26px;
+    height: 26px;
+    min-width: 26px;
+  }
+
+  .xl-hoja .xl-esquina .xl-todo {
+    min-height: 0;
+  }
+
+  .xl-hoja table {
+    min-width: 0;
+  }
+
+  .xl-pie {
+    padding: 10px 12px;
+  }
+
+  .xl-pie-acciones {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .xl-pie-acciones > * {
+    flex: 1 1 auto;
+  }
+
+  .xl-ir {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .xl-plantilla-cab {
+    padding: 10px 12px;
+  }
+
+  .xl-plantilla-cab .xl-modo {
+    flex: 1 1 auto;
+  }
+
+  .xl-plantilla-movil {
+    margin: 10px 12px 0;
+  }
+
+  .xl-plantilla-editor,
+  .xl-plantilla-lado {
+    padding: 12px;
+  }
+
+  .xl-asunto input {
+    min-height: 42px;
+  }
+
+  .xl-editor .word-editor-wrap {
+    min-height: 300px;
+  }
+
+  .xl-filtro-item,
+  .xl-filtro-valor {
+    min-height: 40px;
+  }
+
+  .xl-filtro-valor input {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Teléfonos estrechos (<= 420px: 390px y 320px) */
+@media (max-width: 420px) {
+  .batch-grid,
+  .run-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .emoji-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .transform-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toast-wrap {
+    right: 10px;
+    bottom: 10px;
+    width: calc(100vw - 20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
