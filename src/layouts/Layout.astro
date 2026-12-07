@@ -1,0 +1,49 @@
+---
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Correos USS · Estudio de Examen de Suficiencia',
+  description = 'Estudio interactivo para gestionar estudiantes, editar imágenes en texto plano/HTML y enviar correos del examen de suficiencia USS.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="es" data-type="software" data-radius="soft" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#11372a" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='10' fill='%2311372a'/%3E%3Ctext x='24' y='30' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='17' fill='%23ffffff'%3EUSS%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      try {
+        const raw = localStorage.getItem('uss_suficiencia_astro_v4_theme');
+        const legacy = localStorage.getItem('uss_suficiencia_v3_theme');
+        const saved = raw ? JSON.parse(raw) : legacy;
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Ir al contenido principal</a>
+    <slot />
+  </body>
+</html>

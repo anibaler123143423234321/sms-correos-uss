@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { EmailStudioApp } from '../components/EmailStudioApp';
+import '../styles/studio.css';
+---
+
+<Layout>
+  <EmailStudioApp client:only="react" />
+</Layout>
