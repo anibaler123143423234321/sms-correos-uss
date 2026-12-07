@@ -6,5 +6,6 @@ export default defineConfig({
   integrations: [react()],
   build: {
     format: 'file',
+    assets: '_correos',
   },
 });
