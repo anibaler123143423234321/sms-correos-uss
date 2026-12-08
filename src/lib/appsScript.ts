@@ -10,6 +10,14 @@ import type {
 import { extractEmail } from './emailEngine';
 import { prepareAllPayloads } from './imageUtils';
 
+/**
+ * GmailApp daña los emojis (caracteres fuera del BMP, como 🎓 o 🔗): llegan como «������».
+ * En el HTML se envían como entidades numéricas (&#127891;), que Gmail muestra bien.
+ */
+function encodeAstralAsEntities(html: string): string {
+  return html.replace(/[\u{10000}-\u{10FFFF}]/gu, (char) => `&#${char.codePointAt(0)};`);
+}
+
 function requestAppsScriptJsonpScript(
   endpoint: URL,
   callback: string,
@@ -141,6 +149,66 @@ export async function fetchSheetTabs(
   };
 }
 
+export interface ReplyInfo {
+  /** Correos a los que se envió esa conversación. */
+  to: string[];
+  sentAt: string;
+  replied: boolean;
+  repliedAt: string;
+  replyFrom: string;
+  hasAttachment: boolean;
+  bounced: boolean;
+}
+
+/**
+ * Pregunta a Apps Script (solo lectura) quién respondió a los correos enviados
+ * con un asunto. Recorre todas las páginas de conversaciones.
+ */
+export async function fetchRepliesBySubject(
+  config: ConnectionConfig,
+  subject: string,
+  onProgress?: (revisadas: number) => void
+): Promise<{ items: ReplyInfo[]; bounced: string[]; account: string }> {
+  const items: ReplyInfo[] = [];
+  let bounced: string[] = [];
+  let account = '';
+  let start: number | null = 0;
+  let paginas = 0;
+  while (start !== null && paginas < 40) {
+    const result: Record<string, unknown> = await requestAppsScriptGet(config, 'replies', {
+      subject,
+      start: String(start),
+      size: '100',
+    }).catch((error: unknown) => {
+      if (error instanceof Error && /GET no válida/.test(error.message)) {
+        throw new Error('El Apps Script publicado aún no tiene la revisión de respuestas: pega el Code.gs actualizado y publica una nueva versión.');
+      }
+      throw error;
+    });
+    if (result.apiVersion !== 'replies-1') {
+      throw new Error('Pega el Code.gs actualizado en Apps Script y publica una nueva versión para revisar respuestas.');
+    }
+    const lote = Array.isArray(result.items) ? (result.items as Record<string, unknown>[]) : [];
+    lote.forEach((r) =>
+      items.push({
+        to: Array.isArray(r.to) ? r.to.map((c) => String(c).toLowerCase()) : [],
+        sentAt: String(r.sentAt || ''),
+        replied: Boolean(r.replied),
+        repliedAt: String(r.repliedAt || ''),
+        replyFrom: String(r.replyFrom || ''),
+        hasAttachment: Boolean(r.hasAttachment),
+        bounced: Boolean(r.bounced),
+      })
+    );
+    if (Array.isArray(result.bounced)) bounced = bounced.concat(result.bounced.map((c) => String(c).toLowerCase()));
+    account = account || String(result.account || '');
+    onProgress?.(items.length);
+    start = typeof result.nextStart === 'number' ? result.nextStart : null;
+    paginas++;
+  }
+  return { items, bounced, account };
+}
+
 export async function fetchStudentsFromSheet(
   config: ConnectionConfig,
   sheetGid: string
@@ -257,7 +325,7 @@ export async function sendEmailViaAppsScript(params: {
         sheetGid: updateSheet ? activeSheetGid : null,
         subject: rendered.subject,
         text: rendered.text,
-        html: rendered.html,
+        html: encodeAstralAsEntities(rendered.html),
         attachments: attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data })),
         inlineImages: inlineImages.map(({ name, mimeType, data, cid }) => ({ name, mimeType, data, cid })),
         senderName: config.senderName.trim(),

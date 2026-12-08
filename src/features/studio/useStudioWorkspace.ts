@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { confirmDialog } from '../../lib/confirmDialog';
 import {
   DEFAULT_ASSETS,
   BATCH_DELAY_MS,
   DEFAULT_BATCH_SETTINGS,
-  DEFAULT_BODY_HTML,
   DEFAULT_CALL_SCRIPTS,
   DEFAULT_CONNECTION,
   DEFAULT_EXAM_VARIABLES,
@@ -13,11 +13,12 @@ import {
 } from '../../lib/defaults';
 import {
   fetchSheetTabs,
+  fetchRepliesBySubject,
   fetchStudentsFromSheet,
   sendEmailViaAppsScript,
   validateEmailAssetsRemote,
 } from '../../lib/appsScript';
-import { isValidEmail, legacyMarkdownToHtml, renderEmail } from '../../lib/emailEngine';
+import { extractEmail, isValidEmail, legacyMarkdownToHtml, renderEmail } from '../../lib/emailEngine';
 import {
   connectGmail,
   disconnectGmail,
@@ -43,7 +44,6 @@ import {
   sanitizeFilename,
 } from '../../lib/imageUtils';
 import {
-  clearAllAssetBinaries,
   deleteAssetBinary,
   loadAssetBinary,
   readJsonStorage,
@@ -73,6 +73,8 @@ import type { Workspace } from '../../lib/navigation';
 import {
   buildSendChecklist,
   buildSignatureFromUser,
+  buildInstitutionalSignature,
+  INSTITUTIONAL_SIGNATURE_KEY,
   computeContentSignature,
   DEMO_STUDENTS,
   estimateBatchRunMinutes,
@@ -101,9 +103,9 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
   const [signature, setSignature] = useState<SignatureConfig>(DEFAULT_SIGNATURE);
   const [examVariables, setExamVariables] = useState<ExamVariable[]>(DEFAULT_EXAM_VARIABLES);
   const [subject, setSubject] = useState(DEFAULT_SUBJECT);
-  const [bodyHtml, setBodyHtml] = useState(DEFAULT_BODY_HTML);
+  const [bodyHtml, setBodyHtml] = useState('');
   const [customPlainText, setCustomPlainText] = useState<string | null>(null);
-  const [assets, setAssets] = useState<EmailAsset[]>(DEFAULT_ASSETS);
+  const [assets, setAssets] = useState<EmailAsset[]>([]);
   const [callScripts, setCallScripts] = useState<CallScriptItem[]>(DEFAULT_CALL_SCRIPTS);
   const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
 
@@ -130,6 +132,8 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
   const [progressValue, setProgressValue] = useState(0);
   const [progressMax, setProgressMax] = useState(1);
   const [progressText, setProgressText] = useState('Listo');
+  /** Filas del último envío masivo, en el orden en que se envían: alimenta el registro en vivo. */
+  const [sendQueue, setSendQueue] = useState<number[]>([]);
 
   const [assetsVerified, setAssetsVerified] = useState(false);
   const [verifyingAssets, setVerifyingAssets] = useState(false);
@@ -194,10 +198,16 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
       const activeSession = authService.getSession();
       setSession(activeSession);
 
-      const sigStorageKey = activeSession ? `signature_${activeSession.user.id}` : 'signature';
+      const sigStorageKey = !isEst
+        ? INSTITUTIONAL_SIGNATURE_KEY
+        : activeSession
+          ? `signature_${activeSession.user.id}`
+          : 'signature';
       const savedSigPartial = readJsonStorage<Partial<SignatureConfig>>(sigStorageKey, {});
       const savedLogoBinary = await loadAssetBinary(SIGNATURE_LOGO_DB_KEY);
-      const mergedSig: SignatureConfig = activeSession
+      const mergedSig: SignatureConfig = !isEst
+        ? buildInstitutionalSignature(savedSigPartial, savedLogoBinary)
+        : activeSession
         ? buildSignatureFromUser(activeSession.user, savedSigPartial, savedLogoBinary)
         : {
             ...DEFAULT_SIGNATURE,
@@ -218,14 +228,16 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
         setBodyHtml(readJsonStorage<string>(sk('bodyHtml'), ''));
       } else {
         setExamVariables(readJsonStorage<ExamVariable[]>('examVariables', DEFAULT_EXAM_VARIABLES));
-        setSubject(readJsonStorage<string>('subject', readLegacyString('subject') || DEFAULT_SUBJECT));
+        const savedSubject = readJsonStorage<string>('subject', readLegacyString('subject') || DEFAULT_SUBJECT);
+        // El asunto anterior por defecto se reemplaza por el nuevo
+        setSubject(savedSubject === 'Examen de suficiencia – Computación III' ? DEFAULT_SUBJECT : savedSubject);
 
         const savedRichHtml = readJsonStorage<string | null>('bodyHtml', null);
         if (savedRichHtml) {
           setBodyHtml(savedRichHtml);
         } else {
           const prevTemplate = readJsonStorage<string | null>('template', null);
-          setBodyHtml(prevTemplate ? legacyMarkdownToHtml(prevTemplate) : DEFAULT_BODY_HTML);
+          setBodyHtml(prevTemplate ? legacyMarkdownToHtml(prevTemplate) : '');
         }
       }
 
@@ -233,7 +245,11 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
       setCallScripts(readJsonStorage<CallScriptItem[]>('callScripts', DEFAULT_CALL_SCRIPTS));
       setTestEmail(readJsonStorage<string>(sk('testEmail'), ''));
 
-      const savedAssetsMeta = readJsonStorage<EmailAsset[]>(sk('assetsMeta'), isEst ? [] : DEFAULT_ASSETS);
+      // Sin imágenes por defecto: las de la galería que quedaron ocultas se descartan
+      const defaultIds = new Set(DEFAULT_ASSETS.map((a) => a.id));
+      const savedAssetsMeta = readJsonStorage<EmailAsset[]>(sk('assetsMeta'), []).filter(
+        (item) => !(defaultIds.has(item.id) && item.placement === 'disabled')
+      );
       const hydratedAssets = await Promise.all(
         savedAssetsMeta.map(async (item) => {
           const binary = await loadAssetBinary(item.id);
@@ -306,13 +322,13 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
   useEffect(() => {
     if (!hydrated || !session) return;
     const { logoDataUrl: _omitLogo, ...sigMeta } = signature;
-    writeJsonStorage(`signature_${session.user.id}`, sigMeta);
+    writeJsonStorage(isEst ? `signature_${session.user.id}` : INSTITUTIONAL_SIGNATURE_KEY, sigMeta);
     if (signature.logoDataUrl) {
       saveAssetBinary(SIGNATURE_LOGO_DB_KEY, signature.logoDataUrl);
     } else {
       deleteAssetBinary(SIGNATURE_LOGO_DB_KEY);
     }
-  }, [hydrated, session, signature]);
+  }, [hydrated, session, signature, isEst]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -424,10 +440,14 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     didAutoConnectRef.current = false;
     const savedLogoBinary = await loadAssetBinary(SIGNATURE_LOGO_DB_KEY);
     const savedForUser = readJsonStorage<Partial<SignatureConfig>>(
-      `signature_${nextSession.user.id}`,
+      isEst ? `signature_${nextSession.user.id}` : INSTITUTIONAL_SIGNATURE_KEY,
       {}
     );
-    setSignature(buildSignatureFromUser(nextSession.user, savedForUser, savedLogoBinary));
+    setSignature(
+      isEst
+        ? buildSignatureFromUser(nextSession.user, savedForUser, savedLogoBinary)
+        : buildInstitutionalSignature(savedForUser, savedLogoBinary)
+    );
     addToast(`Bienvenido, ${nextSession.user.name}.`, 'success');
   };
 
@@ -487,9 +507,11 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
   };
 
   const handleResetSignature = () => {
-    const resetSig = session
-      ? buildSignatureFromUser(session.user)
-      : DEFAULT_SIGNATURE;
+    const resetSig = !isEst
+      ? buildInstitutionalSignature()
+      : session
+        ? buildSignatureFromUser(session.user)
+        : DEFAULT_SIGNATURE;
     setSignature(resetSig);
     deleteAssetBinary(SIGNATURE_LOGO_DB_KEY);
     addToast('Firma restaurada con los datos de tu sesión.', 'success');
@@ -694,23 +716,14 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
   };
 
   const handleResetTemplateAndAssets = async () => {
-    if (isEst) {
-      await Promise.all(assets.map((a) => deleteAssetBinary(a.id)));
-      setSubject('');
-      setBodyHtml('');
-      setCustomPlainText(null);
-      setAssets([]);
-      invalidateVerification('Contenido vaciado.');
-      addToast('Asunto, cuerpo e imágenes de este módulo vaciados.', 'success');
-      return;
-    }
-    await clearAllAssetBinaries();
-    setSubject(DEFAULT_SUBJECT);
-    setBodyHtml(DEFAULT_BODY_HTML);
+    // Restaurar deja el módulo vacío: sin mensaje ni imágenes por defecto
+    await Promise.all(assets.map((a) => deleteAssetBinary(a.id)));
+    setSubject('');
+    setBodyHtml('');
     setCustomPlainText(null);
-    setAssets(DEFAULT_ASSETS);
-    invalidateVerification('Plantilla e imágenes restauradas a los valores iniciales.');
-    addToast('Plantilla e imágenes predeterminadas restauradas.', 'success');
+    setAssets([]);
+    invalidateVerification('Contenido vaciado.');
+    addToast('Asunto, cuerpo e imágenes de este módulo vaciados.', 'success');
   };
 
   const handleUploadExcel = async (file: File) => {
@@ -733,6 +746,16 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
         'error'
       );
     }
+  };
+
+  /** Toma el correo de otra columna del Excel subido (p. ej. «Correo_Institucional», columna S). */
+  const handleUseEmailColumn = (columna: string) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.EXTRA ? { ...s, CORREO_INSTITUCIONAL: extractEmail(s.EXTRA[columna] || '') } : s))
+    );
+    setStatuses({});
+    setSelected(new Set());
+    addToast(`Correo tomado de la columna «${columna}».`, 'success');
   };
 
   const handleLoadDemoStudents = () => {
@@ -807,6 +830,9 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     addToast('Cuenta de Google desconectada.', 'info');
   };
 
+  const verifyAssetsRef = useRef<() => Promise<void>>(async () => undefined);
+  const lastAutoVerifyRef = useRef('');
+
   const handleVerifyAssets = async () => {
     setVerifyingAssets(true);
     if (channel === 'gmail_api') {
@@ -857,6 +883,30 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
       setVerifyingAssets(false);
     }
   };
+  verifyAssetsRef.current = handleVerifyAssets;
+
+  // Verifica las imágenes en Apps Script sola, sin enviar, cada vez que cambian
+  const activeAssetsKey = useMemo(
+    () =>
+      JSON.stringify([
+        connection.webAppUrl,
+        connection.sendKey,
+        signature.showLogo ? signature.logoDataUrl?.length || 0 : 0,
+        assets.filter((a) => a.placement !== 'disabled').map((a) => [a.id, a.placement, a.sizeBytes || 0]),
+      ]),
+    [assets, connection.webAppUrl, connection.sendKey, signature.showLogo, signature.logoDataUrl]
+  );
+  useEffect(() => {
+    if (!hydrated || isEst || assetsVerified || verifyingAssets) return;
+    if (!connection.webAppUrl.trim() || !connection.sendKey.trim()) return;
+    if (lastAutoVerifyRef.current === activeAssetsKey) return;
+    const timer = window.setTimeout(() => {
+      lastAutoVerifyRef.current = activeAssetsKey;
+      verifyAssetsRef.current();
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, isEst, assetsVerified, verifyingAssets, activeAssetsKey, connection.webAppUrl, connection.sendKey]);
+
 
   const sendToStudent = useCallback(
     async (student: Student, destination: string, updateSheet: boolean): Promise<StudentStatus> => {
@@ -1058,7 +1108,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     if (
       isEst &&
       !testOk &&
-      !window.confirm(
+      !await confirmDialog(
         `Aún no te has enviado una prueba de esta versión del correo.\n\n¿Enviar igual a ${student.NOMBRE || student.CORREO_INSTITUCIONAL}?`
       )
     ) {
@@ -1112,7 +1162,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
       addToast('Verifica las imágenes antes de iniciar el envío masivo.', 'error');
       return;
     }
-    if (!window.confirm(`Se enviarán ${queue.length} correos desde tu cuenta de Google. ¿Continuar?`)) {
+    if (!await confirmDialog(`Se enviarán ${queue.length} correos desde tu cuenta de Google. ¿Continuar?`)) {
       return;
     }
 
@@ -1120,6 +1170,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     setSending(true);
     setProgressMax(queue.length);
     setProgressValue(0);
+    setSendQueue(queue);
 
     for (let i = 0; i < queue.length; i++) {
       if (stopSignalRef.current) break;
@@ -1179,10 +1230,11 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
           .slice(0, 4)
           .map((r) => `• ${r.email} (${r.userName || 'otro usuario'}, ${new Date(r.lastSentAt).toLocaleString('es-PE')})`)
           .join('\n');
-        const skip = window.confirm(
+        const skip = await confirmDialog(
           `${recent.length} alumno(s) ya recibieron un correo en las últimas ${batchSettings.checkRecentHours} h:\n${sample}${
             recent.length > 4 ? '\n…' : ''
-          }\n\nAceptar: omitirlos de este envío.\nCancelar: incluirlos igual.`
+          }`,
+          { title: 'Ya recibieron un correo', okLabel: 'Omitirlos', cancelLabel: 'Incluirlos igual' }
         );
         setStatuses((prev) => {
           const next = { ...prev };
@@ -1203,7 +1255,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     }
 
     if (!testOk) {
-      const seguir = window.confirm(
+      const seguir = await confirmDialog(
         testedSignature
           ? 'Cambiaste el correo desde tu última prueba y no la has vuelto a enviar.\n\n' +
               'Te recomendamos enviarte una prueba y revisarla en tu bandeja antes de escribir a los alumnos.\n\n¿Enviar igual sin probar?'
@@ -1221,7 +1273,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     }
     if (queue.length > remToday) {
       if (
-        !window.confirm(
+        !await confirmDialog(
           `Hoy quedan ${remToday} envío(s) dentro de tu tope de ${batchSettings.dailyLimit}. Se enviarán solo los primeros ${remToday}. ¿Continuar?`
         )
       ) {
@@ -1240,7 +1292,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
         ? `\n\n⚠ Tu token vence en ~${minutosToken} min y el envío tomará ~${duracion} min: se pausará para que lo renueves.`
         : '';
     if (
-      !window.confirm(
+      !await confirmDialog(
         `Verifica antes de continuar:\n\n` +
           `• Remitente: ${from}\n` +
           `• Destinatarios: ${queue.length} (revisa que sea el grupo correcto)\n` +
@@ -1259,6 +1311,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     setSending(true);
     setProgressMax(queue.length);
     setProgressValue(0);
+    setSendQueue(queue);
     setRunState({ phase: 'sending', countdownSec: 0, batchIndex: 1, batchCount });
 
     let sentInRun = 0;
@@ -1369,16 +1422,100 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     addToast(result.message || 'Error al enviar prueba.', 'error');
   };
 
+  const sendLog = useMemo(
+    () =>
+      sendQueue
+        .filter((idx) => students[idx])
+        .map((idx) => ({
+          idx,
+          nombre: students[idx].NOMBRE,
+          correo: students[idx].CORREO_INSTITUCIONAL,
+          status: statuses[idx],
+        })),
+    [sendQueue, students, statuses]
+  );
+
   const replyStats = useMemo(() => {
-    const tracked = Object.values(statuses).filter((st) => st.gmailThreadId);
+    const tracked = Object.values(statuses).filter((st) => (isEst ? st.gmailThreadId : st.type === 'ok'));
     return {
+      bounced: Object.values(statuses).filter((st) => st.bounced).length,
       tracked: tracked.length,
       replied: tracked.filter((st) => st.replied).length,
       withAttachment: tracked.filter((st) => st.hasReplyAttachment).length,
     };
-  }, [statuses]);
+  }, [statuses, isEst]);
+
+  /** Masivos: Apps Script busca en "Enviados" del correo del script los hilos con este asunto. */
+  const verifyRepliesAppsScript = async () => {
+    const asunto = subject.trim();
+    if (!asunto) {
+      addToast('Escribe el asunto con el que se envió el correo.', 'error');
+      return;
+    }
+    if (!students.length) {
+      addToast('Carga primero la lista de destinatarios.', 'error');
+      return;
+    }
+    setVerifyingReplies(true);
+    try {
+      const { items, bounced } = await fetchRepliesBySubject(connection, asunto);
+      // Por correo: la conversación más favorable (respondió > enviado)
+      const porCorreo = new Map<string, (typeof items)[number]>();
+      for (const item of items) {
+        for (const correo of item.to) {
+          const previo = porCorreo.get(correo);
+          if (!previo || (item.replied && !previo.replied)) porCorreo.set(correo, item);
+        }
+      }
+      const rebotados = new Set(bounced);
+      let respondieron = 0;
+      let conAdjunto = 0;
+      let noEntregados = 0;
+      let nuevas = 0;
+      const next = { ...statuses };
+      students.forEach((student, idx) => {
+        const correo = extractEmail(student.CORREO_INSTITUCIONAL).toLowerCase();
+        if (!correo) return;
+        const previo = next[idx];
+        if (rebotados.has(correo)) {
+          noEntregados++;
+          next[idx] = { ...previo, type: 'error', bounced: true, message: 'No entregado: la dirección rebotó.', channel: 'apps_script' };
+          return;
+        }
+        const hilo = porCorreo.get(correo);
+        if (!hilo) return;
+        if (hilo.replied) {
+          respondieron++;
+          if (hilo.hasAttachment) conAdjunto++;
+          if (!previo?.replied) nuevas++;
+        }
+        next[idx] = {
+          ...previo,
+          type: 'ok',
+          channel: 'apps_script',
+          bounced: false,
+          replied: hilo.replied,
+          hasReplyAttachment: hilo.hasAttachment,
+          repliedAt: hilo.repliedAt || undefined,
+        };
+      });
+      setStatuses(next);
+      addToast(
+        `${respondieron} respondieron (${conAdjunto} con adjunto) · ${noEntregados} no entregados · ${nuevas} nuevas.`,
+        respondieron > 0 ? 'success' : 'info'
+      );
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : 'No se pudieron revisar las respuestas.', 'error');
+    } finally {
+      setVerifyingReplies(false);
+    }
+  };
 
   const handleVerifyReplies = async () => {
+    if (!isEst) {
+      await verifyRepliesAppsScript();
+      return;
+    }
     const token = gmailTokenRef.current;
     if (!token) {
       addToast('Conecta tu cuenta de Google para revisar respuestas.', 'error');
@@ -1488,6 +1625,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     progressValue,
     progressMax,
     progressText,
+    sendLog,
     assetsVerified,
     verifyingAssets,
     testEmail,
@@ -1546,6 +1684,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     handleSendOne,
     handleSendSelected,
     handleSendTest,
+    handleUseEmailColumn,
     handleVerifyReplies,
     handleCopyText,
     stopSending: () => {

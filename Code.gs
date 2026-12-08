@@ -80,6 +80,9 @@ function doGet(e) {
         selectedSheetGid: String((configuredSheet || sheets[0]).getSheetId())
       });
     }
+    if (params.action === 'replies') {
+      return jsonpResponse_(callback, getReplies_(params));
+    }
     if (params.action !== 'students') throw new Error('Acción GET no válida.');
     const sheet = getSheetForGid_(params.sheetGid);
     return jsonpResponse_(callback, {
@@ -308,6 +311,83 @@ function getPendingSheetRow_(rowNumber, recipient, sheetGid) {
     statusColumn: columns.statusColumn,
     originalStatus: originalStatus
   };
+}
+
+const REPLIES_API_VERSION = 'replies-1';
+
+/**
+ * Solo lectura: revisa en el Gmail de esta cuenta las conversaciones enviadas
+ * con un asunto y dice, por destinatario, si respondió, si la respuesta trae
+ * adjunto y si el correo rebotó. Va por páginas para no pasar el límite de tiempo.
+ */
+function getReplies_(params) {
+  const subject = String(params.subject || '').replace(/["\\]/g, ' ').trim();
+  if (!subject) throw new Error('Falta el asunto para buscar respuestas.');
+  const start = Math.max(0, parseInt(params.start, 10) || 0);
+  const size = Math.min(100, Math.max(1, parseInt(params.size, 10) || 100));
+  const me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+  const esMio = function (message) {
+    return me && String(message.getFrom() || '').toLowerCase().indexOf(me) >= 0;
+  };
+  const esRebote = function (message) {
+    return /mailer-daemon|postmaster/i.test(String(message.getFrom() || ''));
+  };
+
+  const threads = GmailApp.search('in:sent subject:"' + subject + '"', start, size);
+  const messagesByThread = threads.length ? GmailApp.getMessagesForThreads(threads) : [];
+  const items = [];
+
+  threads.forEach(function (thread, i) {
+    const messages = messagesByThread[i] || [];
+    const enviado = messages.filter(esMio)[0];
+    if (!enviado) return;
+    const destinatarios = extractEmails_(enviado.getTo());
+    if (!destinatarios.length) return;
+    const respuestas = messages.filter(function (m) { return !esMio(m) && !esRebote(m); });
+    const ultima = respuestas[respuestas.length - 1];
+    const conAdjunto = respuestas.some(function (m) {
+      return m.getAttachments({ includeInlineImages: false }).length > 0;
+    });
+    items.push({
+      to: destinatarios,
+      threadId: thread.getId(),
+      sentAt: enviado.getDate().toISOString(),
+      replied: respuestas.length > 0,
+      repliedAt: ultima ? ultima.getDate().toISOString() : '',
+      replyFrom: ultima ? (extractEmails_(ultima.getFrom())[0] || '') : '',
+      hasAttachment: conAdjunto,
+      bounced: messages.some(esRebote)
+    });
+  });
+
+  // Rebotes que llegaron en una conversación aparte (solo en la primera página)
+  let bounced = [];
+  if (start === 0) {
+    const avisos = GmailApp.search('from:(mailer-daemon OR postmaster) newer_than:30d', 0, 100);
+    const vistos = {};
+    GmailApp.getMessagesForThreads(avisos).forEach(function (lista) {
+      lista.forEach(function (m) {
+        extractEmails_(m.getPlainBody()).forEach(function (correo) {
+          if (correo !== me && !/mailer-daemon|postmaster|googlemail\.com$/.test(correo)) vistos[correo] = true;
+        });
+      });
+    });
+    bounced = Object.keys(vistos);
+  }
+
+  return {
+    ok: true,
+    apiVersion: REPLIES_API_VERSION,
+    account: me,
+    items: items,
+    bounced: bounced,
+    nextStart: threads.length === size ? start + size : null
+  };
+}
+
+function extractEmails_(text) {
+  const found = String(text || '').toLowerCase().match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || [];
+  return found.filter(function (correo, i) { return found.indexOf(correo) === i; });
 }
 
 function jsonResponse_(payload) {

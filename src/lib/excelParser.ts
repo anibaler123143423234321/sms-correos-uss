@@ -75,6 +75,15 @@ export async function parseStudentsFile(
     CORREO_INSTITUCIONAL: findHeaderColumn(headers, COLUMN_ALIASES.CORREO_INSTITUCIONAL),
   };
 
+  // Títulos únicos para cada columna («Columna S» si no tiene título)
+  const usados = new Set<string>();
+  const titulos = headers.map((titulo, i) => {
+    let base = String(titulo || '').trim() || `Columna ${XLSX.utils.encode_col(i)}`;
+    if (usados.has(base)) base = `${base} (${XLSX.utils.encode_col(i)})`;
+    usados.add(base);
+    return base;
+  });
+
   const students: Student[] = matrix
     .slice(headerIndex + 1)
     .map((row, index) => ({
@@ -84,8 +93,9 @@ export async function parseStudentsFile(
       CODIGO: cols.CODIGO >= 0 ? row[cols.CODIGO] || '' : '',
       ESCUELA: cols.ESCUELA >= 0 ? row[cols.ESCUELA] || '' : '',
       CORREO_INSTITUCIONAL: cols.CORREO_INSTITUCIONAL >= 0 ? extractEmail(row[cols.CORREO_INSTITUCIONAL]) : '',
+      EXTRA: Object.fromEntries(titulos.map((titulo, i) => [titulo, String(row[i] ?? '').trim()])),
     }))
-    .filter((s) => s.NOMBRE || s.CORREO_INSTITUCIONAL);
+    .filter((s) => s.NOMBRE || s.CORREO_INSTITUCIONAL || Object.values(s.EXTRA).some(Boolean));
 
   return {
     students,

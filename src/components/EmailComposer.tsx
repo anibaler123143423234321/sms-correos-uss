@@ -39,6 +39,7 @@ import type {
   Student,
 } from '../lib/types';
 import { MediaManager } from './MediaManager';
+import { SendLog, type SendLogEntry } from './SendLog';
 import { RichEmailEditor, type RichEmailEditorHandle } from './RichEmailEditor';
 
 export type ScreenComposerView = 'compose' | 'media' | 'preview';
@@ -58,6 +59,7 @@ interface EmailComposerProps {
   progressValue: number;
   progressMax: number;
   progressText: string;
+  sendLog: SendLogEntry[];
   previewStudent: Student;
   hasLoadedStudents: boolean;
   senderName: string;
@@ -98,7 +100,7 @@ interface EmailComposerProps {
   sentToday: number;
   campaign: string;
   onChangeCampaign: (value: string) => void;
-  replyStats: { tracked: number; replied: number; withAttachment: number };
+  replyStats: { tracked: number; replied: number; withAttachment: number; bounced: number };
   verifyingReplies: boolean;
   onVerifyReplies: () => void;
   checklist: { id: string; state: 'ok' | 'warn' | 'error'; label: string; detail?: string }[];
@@ -135,6 +137,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
   progressValue,
   progressMax,
   progressText,
+  sendLog,
   previewStudent,
   hasLoadedStudents,
   senderName,
@@ -237,7 +240,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               type="text"
               value={subject}
               onChange={(e) => onChangeSubject(e.target.value)}
-              placeholder="Examen de suficiencia – Computación III"
+              placeholder="COMPUTACIÓN PARA GENTE CON EXPERIENCIA"
             />
             <button
               type="button"
@@ -686,6 +689,26 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               <progress value={progressValue} max={Math.max(1, progressMax)} />
               <span className="progress-label">{progressText}</span>
             </div>
+            <SendLog entries={sendLog} done={progressValue} sending={sending} />
+          </div>
+
+          <div className="side-box">
+            <span className="eyebrow">4. Respuestas y enviados</span>
+            <p className="text-muted" style={{ margin: '0 0 8px' }}>
+              Busca en "Enviados" del correo del Apps Script los correos con este asunto: marca como Enviado a quien ya
+              lo recibió · <strong>{replyStats.replied}</strong> respondieron · <strong>{replyStats.withAttachment}</strong>{' '}
+              con adjunto · <strong>{replyStats.bounced}</strong> no entregados.
+            </p>
+            <button
+              type="button"
+              className="btn-small btn-secondary"
+              style={{ width: '100%' }}
+              onClick={onVerifyReplies}
+              disabled={sending || verifyingReplies || !subject.trim()}
+            >
+              <MailCheck size={14} aria-hidden="true" />
+              <span>{verifyingReplies ? 'Revisando Enviados…' : 'Verificar respuestas'}</span>
+            </button>
           </div>
         </div>
         ) : (
@@ -992,6 +1015,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               <progress value={progressValue} max={Math.max(1, progressMax)} />
               <span className="progress-label">{progressText}</span>
             </div>
+            <SendLog entries={sendLog} done={progressValue} sending={sending} />
           </div>
 
           <div className="side-box">
@@ -1014,9 +1038,23 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
                 </button>
               </>
             ) : (
-              <p className="text-muted" style={{ margin: 0 }}>
-                Disponible solo con Gmail institucional: Apps Script no devuelve el hilo del correo enviado.
-              </p>
+              <>
+                <p className="text-muted" style={{ margin: '0 0 8px' }}>
+                  Busca en "Enviados" del correo del Apps Script las conversaciones con este asunto ·{' '}
+                  <strong>{replyStats.replied}</strong> respondieron · <strong>{replyStats.withAttachment}</strong> con
+                  adjunto · <strong>{replyStats.bounced}</strong> no entregados.
+                </p>
+                <button
+                  type="button"
+                  className="btn-small btn-secondary"
+                  style={{ width: '100%' }}
+                  onClick={onVerifyReplies}
+                  disabled={verifyingReplies || !subject.trim()}
+                >
+                  <MailCheck size={14} aria-hidden="true" />
+                  <span>{verifyingReplies ? 'Revisando Enviados…' : 'Verificar respuestas'}</span>
+                </button>
+              </>
             )}
           </div>
         </div>

@@ -29,7 +29,7 @@ import {
 } from '../lib/excelAtributos';
 import { extractEmail } from '../lib/emailEngine';
 import type { Destinatario, ModoEnvio } from '../lib/plantillaExcel';
-import type { SignatureConfig } from '../lib/types';
+import type { ConnectionConfig, SignatureConfig } from '../lib/types';
 import { ExcelFiltro } from './ExcelFiltro';
 import { ExcelHoja, type Celda, type Inmovilizado, type ModoSeleccion } from './ExcelHoja';
 import { ExcelPlantilla } from './ExcelPlantilla';
@@ -40,6 +40,7 @@ interface ExcelAtributosPanelProps {
   signature: SignatureConfig;
   senderName: string;
   senderEmail: string;
+  connection: ConnectionConfig;
 }
 
 const TIPOS: Record<TipoAtributo, { label: string; clase: string }> = {
@@ -66,6 +67,7 @@ export const ExcelAtributosPanel: React.FC<ExcelAtributosPanelProps> = ({
   signature,
   senderName,
   senderEmail,
+  connection,
 }) => {
   const [libro, setLibro] = useState<WorkBook | null>(null);
   const [leido, setLeido] = useState<ExcelLeido | null>(null);
@@ -412,6 +414,7 @@ export const ExcelAtributosPanel: React.FC<ExcelAtributosPanelProps> = ({
           signature={signature}
           senderName={senderName}
           senderEmail={senderEmail}
+          connection={connection}
           onVolver={() => setPaso('hoja')}
           onCopyText={onCopyText}
           onToast={onToast}

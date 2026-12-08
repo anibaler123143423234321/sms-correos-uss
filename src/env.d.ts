@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly PUBLIC_GOOGLE_CLIENT_ID?: string;
   /** Clave de envío de Apps Script (WEB_APP_KEY de Code.gs). No se sube al repositorio. */
   readonly PUBLIC_SEND_KEY?: string;
+  /** URL de la aplicación web de Apps Script (termina en /exec). */
+  readonly PUBLIC_WEB_APP_URL?: string;
 }
 
 interface ImportMeta {

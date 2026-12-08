@@ -1,7 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckSquare,
   Download,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
   FileSpreadsheet,
   RefreshCw,
   Search,
@@ -14,6 +18,7 @@ import {
 } from 'lucide-react';
 import { isValidEmail, normalizeText } from '../lib/emailEngine';
 import type { FilterMode, SheetTab, Student, StudentStatus } from '../lib/types';
+import { ExcelFiltro } from './ExcelFiltro';
 
 interface StudentPanelProps {
   students: Student[];
@@ -35,6 +40,8 @@ interface StudentPanelProps {
   allowSheet?: boolean;
   onUploadFile: (file: File) => void;
   onLoadDemoStudents: () => void;
+  /** Toma el correo de otra columna del Excel subido. */
+  onUseEmailColumn?: (columna: string) => void;
   onExportCsv: () => void;
   onSelectCurrent: (index: number) => void;
   onToggleSelect: (index: number) => void;
@@ -49,6 +56,7 @@ const FILTER_OPTIONS: { id: FilterMode; label: string }[] = [
   { id: 'all', label: 'Todos' },
   { id: 'pending', label: 'Pendientes' },
   { id: 'sent', label: 'Enviados' },
+  { id: 'replied', label: 'Respondieron' },
   { id: 'error', label: 'Con error' },
   { id: 'noemail', label: 'Sin correo' },
 ];
@@ -72,6 +80,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
   allowSheet = true,
   onUploadFile,
   onLoadDemoStudents,
+  onUseEmailColumn,
   onExportCsv,
   onSelectCurrent,
   onToggleSelect,
@@ -86,22 +95,88 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Filtros por columna del Excel subido, como el autofiltro de Excel
+  const [colFilters, setColFilters] = useState<Record<string, Set<string>>>({});
+  const [colSort, setColSort] = useState<{ columna: string; sentido: 'asc' | 'desc' } | null>(null);
+  const [menuColumna, setMenuColumna] = useState<{ columna: string; ancla: DOMRect } | null>(null);
+  const [emailColumn, setEmailColumn] = useState('');
+
+  const columnasClave = Object.keys(students.find((st) => st.EXTRA)?.EXTRA || {}).join('\u0001');
+  const columnas = useMemo(() => (columnasClave ? columnasClave.split('\u0001') : []), [columnasClave]);
+
+  // Un archivo con otras columnas empieza sin filtros (cambiar la columna de correo no los borra)
+  useEffect(() => {
+    setColFilters({});
+    setColSort(null);
+    setMenuColumna(null);
+  }, [columnasClave]);
+
+  const pasaColumnas = useCallback(
+    (student: Student, excepto?: string) =>
+      Object.entries(colFilters).every(
+        ([columna, permitidos]) => columna === excepto || permitidos.has(student.EXTRA?.[columna] ?? '')
+      ),
+    [colFilters]
+  );
+
   const visibleEntries = useMemo(() => {
     const query = normalizeText(search);
-    return students
+    const entries = students
       .map((student, index) => ({ student, index }))
       .filter(({ student, index }) => {
-        if (query && !normalizeText(Object.values(student).join(' ')).includes(query)) {
+        if (!pasaColumnas(student)) return false;
+        if (query && !normalizeText(Object.values(student.EXTRA || student).join(' ')).includes(query)) {
           return false;
         }
         const status = statuses[index];
         if (filter === 'pending') return !(status && status.type === 'ok');
         if (filter === 'sent') return Boolean(status && status.type === 'ok');
+        if (filter === 'replied') return Boolean(status?.replied);
         if (filter === 'error') return Boolean(status && status.type === 'error');
         if (filter === 'noemail') return !isValidEmail(student.CORREO_INSTITUCIONAL);
         return true;
       });
-  }, [students, statuses, search, filter]);
+    if (colSort) {
+      const factor = colSort.sentido === 'asc' ? 1 : -1;
+      entries.sort(
+        (a, b) =>
+          factor *
+          (a.student.EXTRA?.[colSort.columna] ?? '').localeCompare(b.student.EXTRA?.[colSort.columna] ?? '', 'es', {
+            numeric: true,
+            sensitivity: 'base',
+          })
+      );
+    }
+    return entries;
+  }, [students, statuses, search, filter, pasaColumnas, colSort]);
+
+  /** Valores de una columna con su cantidad, contando solo lo que dejan pasar los otros filtros. */
+  const valoresDe = (columna: string) => {
+    const cuentas = new Map<string, number>();
+    students.forEach((student) => {
+      if (!pasaColumnas(student, columna)) return;
+      const valor = student.EXTRA?.[columna] ?? '';
+      cuentas.set(valor, (cuentas.get(valor) || 0) + 1);
+    });
+    return [...cuentas.entries()]
+      .map(([valor, cuenta]) => ({ valor, cuenta }))
+      .sort((a, b) => a.valor.localeCompare(b.valor, 'es', { numeric: true, sensitivity: 'base' }));
+  };
+
+  const filtrosActivos = Object.entries(colFilters);
+
+  // Paginación: la tabla dibuja una página; los totales cuentan todo lo filtrado
+  const [pageSize, setPageSize] = useState(10);
+  const [page, setPage] = useState(0);
+  const totalPages = Math.max(1, Math.ceil(visibleEntries.length / pageSize));
+  useEffect(() => setPage(0), [search, filter, colFilters, colSort, pageSize, students]);
+  const currentPage = Math.min(page, totalPages - 1);
+  const pageEntries = visibleEntries.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const visibleWithEmail = visibleEntries.filter(({ student }) => isValidEmail(student.CORREO_INSTITUCIONAL)).length;
+  const visibleReplied = visibleEntries.filter(({ index }) => statuses[index]?.replied).length;
+  const visibleSelected = visibleEntries.filter(({ index }) => selected.has(index)).length;
+  const hayFiltro = visibleEntries.length !== students.length;
+  const cerrarMenu = useCallback(() => setMenuColumna(null), []);
 
   const stats = useMemo(() => {
     let validCount = 0;
@@ -166,7 +241,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
     }
     return (
       <span className="badge badge-error" title={status.message}>
-        Error
+        {status.bounced ? 'No entregado' : 'Error'}
       </span>
     );
   };
@@ -326,6 +401,75 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
         ))}
       </div>
 
+      {columnas.length > 0 && (
+        <div className="col-filters-row" role="group" aria-label="Filtros por columna del Excel">
+          <span className="col-filters-label">
+            <Filter size={13} aria-hidden="true" />
+            Columnas
+          </span>
+          <div className="col-filters-list">
+            {columnas.map((columna) => {
+              const activo = Boolean(colFilters[columna]);
+              const esCorreo = columna === emailColumn;
+              return (
+                <button
+                  key={columna}
+                  type="button"
+                  className={`xl-flecha col-filter-btn ${activo ? 'is-active' : ''} ${esCorreo ? 'is-email' : ''}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={menuColumna?.columna === columna}
+                  title={activo ? `Filtrado: ${[...colFilters[columna]].slice(0, 5).join(', ') || '(Vacías)'}` : `Filtrar ${columna}`}
+                  onClick={(e) => {
+                    const ancla = e.currentTarget.getBoundingClientRect();
+                    setMenuColumna((actual) => (actual?.columna === columna ? null : { columna, ancla }));
+                  }}
+                >
+                  <span>{columna}</span>
+                  {activo && <em>{colFilters[columna].size}</em>}
+                  <ChevronDown size={12} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          {filtrosActivos.length > 0 && (
+            <button type="button" className="btn-xs btn-quiet" onClick={() => setColFilters({})}>
+              <X size={12} aria-hidden="true" />
+              <span>Borrar filtros</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {menuColumna && (
+        <ExcelFiltro
+          key={menuColumna.columna}
+          columna={menuColumna.columna}
+          ancla={menuColumna.ancla}
+          valores={valoresDe(menuColumna.columna)}
+          seleccion={colFilters[menuColumna.columna]}
+          esCorreo={menuColumna.columna === emailColumn}
+          onOrdenar={(sentido) => {
+            setColSort({ columna: menuColumna.columna, sentido });
+            setMenuColumna(null);
+          }}
+          onAplicar={(permitidos) => {
+            setColFilters((prev) => {
+              const nuevo = { ...prev };
+              if (permitidos) nuevo[menuColumna.columna] = permitidos;
+              else delete nuevo[menuColumna.columna];
+              return nuevo;
+            });
+            setMenuColumna(null);
+          }}
+          onUsarComoCorreo={() => {
+            setEmailColumn(menuColumna.columna);
+            onUseEmailColumn?.(menuColumna.columna);
+            setMenuColumna(null);
+          }}
+          onCerrar={cerrarMenu}
+        />
+      )}
+
       <div className="toolbar" role="search" aria-label="Buscar y seleccionar estudiantes">
         <div className="search-box">
           <Search size={15} className="search-icon" aria-hidden="true" />
@@ -363,7 +507,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
             disabled={!selectableVisible.length}
           >
             <CheckSquare size={14} aria-hidden="true" />
-            <span>Visibles</span>
+            <span>Visibles ({selectableVisible.length})</span>
           </button>
 
           <button
@@ -409,6 +553,31 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
         <span className="progress-label" aria-live="polite">{progressText}</span>
       </div>
 
+      {students.length > 0 && (
+        <div className="result-summary" aria-live="polite">
+          <span>
+            <strong>{visibleEntries.length}</strong>
+            {hayFiltro ? ` de ${students.length} filas con los filtros` : ' filas'}
+          </span>
+          <span>
+            <strong>{visibleWithEmail}</strong> con correo válido
+          </span>
+          {visibleReplied > 0 && (
+            <span>
+              <strong>{visibleReplied}</strong> respondieron
+            </span>
+          )}
+          {visibleEntries.length - visibleWithEmail > 0 && (
+            <span>
+              <strong>{visibleEntries.length - visibleWithEmail}</strong> sin correo
+            </span>
+          )}
+          <span>
+            <strong>{visibleSelected}</strong> seleccionadas
+          </span>
+        </div>
+      )}
+
       <div className="table-wrap" role="region" aria-label="Tabla de estudiantes" tabIndex={0}>
         <table>
           <caption className="sr-only">Lista de estudiantes destinatarios</caption>
@@ -444,7 +613,7 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
                 </td>
               </tr>
             ) : (
-              visibleEntries.map(({ student, index }) => {
+              pageEntries.map(({ student, index }) => {
                 const hasEmail = isValidEmail(student.CORREO_INSTITUCIONAL);
                 const isSelected = selected.has(index);
                 const isCurrent = index === currentIndex;
@@ -501,6 +670,52 @@ export const StudentPanel: React.FC<StudentPanelProps> = ({
           </tbody>
         </table>
       </div>
+
+      {visibleEntries.length > 0 && (
+        <nav className="pager" aria-label="Páginas de la tabla">
+          <span className="pager-info">
+            {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, visibleEntries.length)} de{' '}
+            {visibleEntries.length}
+          </span>
+          <label className="pager-size">
+            <span>Filas por página</span>
+            <select
+              name="pageSize"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+            >
+              {[10, 25, 50, 100, 200, 500].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pager-nav">
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}
+              aria-label="Página anterior"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <span>
+              Página {currentPage + 1} de {totalPages}
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={currentPage >= totalPages - 1}
+              onClick={() => setPage(currentPage + 1)}
+              aria-label="Página siguiente"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </nav>
+      )}
     </section>
   );
 };

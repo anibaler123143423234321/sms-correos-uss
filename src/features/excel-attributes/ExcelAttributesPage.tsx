@@ -15,6 +15,7 @@ export const ExcelAttributesPage: React.FC = () => {
           signature={state.signature}
           senderName={state.connection.senderName}
           senderEmail={state.signature.email || state.sessionEmail}
+          connection={state.connection}
         />
       </div>
     </StudioShell>

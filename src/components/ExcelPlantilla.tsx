@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Copy,
   Eye,
+  ImagePlus,
   ListChecks,
   Monitor,
   PencilLine,
@@ -18,10 +19,23 @@ import {
   XCircle,
 } from 'lucide-react';
 import { isValidEmail, renderEmail } from '../lib/emailEngine';
+import {
+  estimateDataUrlBytes,
+  readFileAsDataUrl,
+  sanitizeCid,
+  sanitizeFilename,
+} from '../lib/imageUtils';
 import type { Atributo } from '../lib/excelAtributos';
 import { combinar, revisarPlantilla, type Destinatario, type ModoEnvio } from '../lib/plantillaExcel';
-import { readJsonStorage, writeJsonStorage } from '../lib/storage';
-import type { SignatureConfig, Student } from '../lib/types';
+import {
+  deleteAssetBinary,
+  loadAssetBinary,
+  readJsonStorage,
+  saveAssetBinary,
+  writeJsonStorage,
+} from '../lib/storage';
+import type { ConnectionConfig, EmailAsset, SignatureConfig, Student } from '../lib/types';
+import { ExcelEnvio } from './ExcelEnvio';
 import { RichEmailEditor, type RichEmailEditorHandle } from './RichEmailEditor';
 
 interface ExcelPlantillaProps {
@@ -35,12 +49,19 @@ interface ExcelPlantillaProps {
   signature: SignatureConfig;
   senderName: string;
   senderEmail: string;
+  connection: ConnectionConfig;
   onVolver: () => void;
   onCopyText: (text: string) => void;
   onToast: (message: string, type?: 'info' | 'success' | 'error') => void;
 }
 
 const MAX_LISTA = 200;
+const ASSETS_KEY = 'xl_assets';
+
+/** Imágenes guardadas sin su contenido (que va en IndexedDB). */
+type AssetGuardado = Omit<EmailAsset, 'editedDataUrl'>;
+
+const usaImagen = (html: string, cid: string) => html.includes(`[[IMG:${cid}]]`);
 
 const ESTUDIANTE_VACIO: Student = {
   SOURCE_ROW: 0,
@@ -65,6 +86,7 @@ export const ExcelPlantilla: React.FC<ExcelPlantillaProps> = ({
   signature,
   senderName,
   senderEmail,
+  connection,
   onVolver,
   onCopyText,
   onToast,
@@ -78,6 +100,99 @@ export const ExcelPlantilla: React.FC<ExcelPlantillaProps> = ({
   const asuntoRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<RichEmailEditorHandle>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const imagenInputRef = useRef<HTMLInputElement>(null);
+  const [assets, setAssets] = useState<EmailAsset[]>([]);
+  const [assetsListos, setAssetsListos] = useState(false);
+  const porInsertarRef = useRef<string[]>([]);
+
+  // Recupera las imágenes guardadas y descarta las que ya no están en el mensaje.
+  useEffect(() => {
+    let activo = true;
+    (async () => {
+      const guardados = readJsonStorage<AssetGuardado[]>(ASSETS_KEY, []);
+      const html = readJsonStorage<string>('xl_cuerpoHtml', '');
+      const vigentes: EmailAsset[] = [];
+      for (const a of guardados) {
+        const dataUrl = usaImagen(html, a.cid) ? await loadAssetBinary(a.id) : undefined;
+        if (dataUrl) vigentes.push({ ...a, editedDataUrl: dataUrl });
+        else deleteAssetBinary(a.id);
+      }
+      if (!activo) return;
+      setAssets(vigentes);
+      setAssetsListos(true);
+    })();
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!assetsListos) return;
+    writeJsonStorage(
+      ASSETS_KEY,
+      assets.map(({ editedDataUrl: _omitir, ...resto }) => resto)
+    );
+  }, [assets, assetsListos]);
+
+  // Inserta en el cursor las imágenes recién agregadas, cuando el editor ya las conoce.
+  useEffect(() => {
+    if (!porInsertarRef.current.length) return;
+    const cids = porInsertarRef.current;
+    porInsertarRef.current = [];
+    cids.forEach((cid) => editorRef.current?.insertImageToken(cid));
+  }, [assets]);
+
+  const agregarImagenes = async (archivos: FileList | File[]) => {
+    const lista = Array.from(archivos).filter((f) => f.type.startsWith('image/'));
+    if (!lista.length) {
+      onToast('Elige una imagen PNG, JPG, WEBP o GIF.', 'error');
+      return;
+    }
+    const cids = new Set(assets.map((a) => a.cid));
+    const nuevas: EmailAsset[] = [];
+    for (const archivo of lista) {
+      try {
+        const dataUrl = await readFileAsDataUrl(archivo);
+        const base = archivo.name.replace(/\.[^.]+$/, '') || 'imagen';
+        const cid = sanitizeCid(base, cids);
+        cids.add(cid);
+        const id = `xl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        await saveAssetBinary(id, dataUrl);
+        nuevas.push({
+          id,
+          cid,
+          name: sanitizeFilename(archivo.name, 'png'),
+          title: base.replace(/[-_]+/g, ' '),
+          placement: 'inline',
+          sourceUrl: '',
+          editedDataUrl: dataUrl,
+          mimeType: archivo.type || 'image/png',
+          alt: base.replace(/[-_]+/g, ' '),
+          plainTextLabel: `[Imagen: ${base}]`,
+          widthPercent: 100,
+          maxWidthPx: 640,
+          align: 'center',
+          rounded: false,
+          border: false,
+          sizeBytes: estimateDataUrlBytes(dataUrl),
+        });
+      } catch (error) {
+        onToast(error instanceof Error ? error.message : 'No se pudo leer la imagen.', 'error');
+      }
+    }
+    if (!nuevas.length) return;
+    porInsertarRef.current = nuevas.map((a) => a.cid);
+    setAssets((prev) => [...prev, ...nuevas]);
+  };
+
+  const actualizarAsset = (id: string, cambios: Partial<EmailAsset>) =>
+    setAssets((prev) => prev.map((a) => (a.id === id ? { ...a, ...cambios } : a)));
+
+  /** Solo viajan las imágenes que siguen en el mensaje (borrarlas del texto las quita). */
+  const assetsUsados = useMemo(
+    () => assets.filter((a) => a.placement === 'inline' && usaImagen(cuerpoHtml, a.cid)),
+    [assets, cuerpoHtml]
+  );
 
   useEffect(() => writeJsonStorage('xl_asunto', asunto), [asunto]);
   useEffect(() => writeJsonStorage('xl_cuerpoHtml', cuerpoHtml), [cuerpoHtml]);
@@ -112,11 +227,30 @@ export const ExcelPlantilla: React.FC<ExcelPlantillaProps> = ({
         student: { ...ESTUDIANTE_VACIO, CORREO_INSTITUCIONAL: actual?.correo || '' },
         examVariables: [],
         signature,
-        assets: [],
+        assets: assetsUsados,
         preview: true,
       }).html,
     };
-  }, [asunto, cuerpoHtml, actual, claves, signature]);
+  }, [asunto, cuerpoHtml, actual, claves, signature, assetsUsados]);
+
+  /** El correo que de verdad se envía a una fila: sin las marcas de la vista previa. */
+  const construirCorreo = (d: Destinatario | null) => {
+    const opciones = { firma: signature.name };
+    return renderEmail({
+      subject: combinar(asunto, d, claves, { html: false, ...opciones }),
+      bodyHtml: combinar(cuerpoHtml, d, claves, { html: true, ...opciones }),
+      student: { ...ESTUDIANTE_VACIO, CORREO_INSTITUCIONAL: d?.correo || '' },
+      examVariables: [],
+      signature,
+      assets: assetsUsados,
+      preview: false,
+    });
+  };
+
+  const contenidoClave = useMemo(
+    () => JSON.stringify([asunto, cuerpoHtml, assetsUsados.map((a) => [a.id, a.widthPercent, a.align])]),
+    [asunto, cuerpoHtml, assetsUsados]
+  );
 
   const revision = useMemo(
     () =>
@@ -262,20 +396,37 @@ export const ExcelPlantilla: React.FC<ExcelPlantillaProps> = ({
 
           <div className="xl-campo">
             <span>Mensaje</span>
-            <small>Pulsa un campo para escribirlo donde está el cursor.</small>
+            <small>Pulsa un campo para escribirlo donde está el cursor. Pega o sube imágenes y van dentro del correo.</small>
+            <button
+              type="button"
+              className="btn-xs btn-quiet"
+              onClick={() => imagenInputRef.current?.click()}
+            >
+              <ImagePlus size={13} aria-hidden="true" />
+              <span>Imagen</span>
+            </button>
+            <input
+              ref={imagenInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files?.length) agregarImagenes(e.target.files);
+                e.target.value = '';
+              }}
+            />
           </div>
           <div className="xl-editor">
             <RichEmailEditor
               ref={editorRef}
               value={cuerpoHtml}
               onChange={setCuerpoHtml}
-              assets={[]}
+              assets={assets}
               variableKeys={atributos.map((a) => a.clave)}
               onEditAsset={() => undefined}
-              onUpdateAsset={() => undefined}
-              onPasteImageFiles={() =>
-                onToast('Por ahora este mensaje lleva solo texto: pega la imagen como enlace.', 'info')
-              }
+              onUpdateAsset={actualizarAsset}
+              onPasteImageFiles={agregarImagenes}
             />
           </div>
         </section>
@@ -394,6 +545,20 @@ export const ExcelPlantilla: React.FC<ExcelPlantillaProps> = ({
               ))}
             </ul>
           </div>
+
+          <ExcelEnvio
+            modo={modo}
+            destinatarios={destinatarios}
+            construirCorreo={construirCorreo}
+            muestra={actual || destinatarios[0] || null}
+            asunto={asunto}
+            contenidoClave={contenidoClave}
+            bloqueado={bloqueado}
+            assets={assetsUsados}
+            signature={signature}
+            connection={connection}
+            onToast={onToast}
+          />
 
           <div className="side-box xl-destinos">
             <div className="xl-destinos-cab">

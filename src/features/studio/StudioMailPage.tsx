@@ -16,7 +16,7 @@ const VALID_TABS = new Set<StudioTabKey>(['students', 'compose', 'media', 'previ
 
 export const StudioMailPage: React.FC<StudioMailPageProps> = ({ moduleKey, submoduleKey }) => {
   const workspace = workspaceOf(moduleKey);
-  const state = useStudioWorkspace({ workspace, autoConnectSheet: workspace === 'masivos' });
+  const state = useStudioWorkspace({ workspace, autoConnectSheet: false });
   const [studioTab, setStudioTab] = useState<StudioTabKey>('students');
   const flyerNoticeShownRef = useRef(false);
 
@@ -150,6 +150,7 @@ export const StudioMailPage: React.FC<StudioMailPageProps> = ({ moduleKey, submo
             }}
             onUploadFile={state.handleUploadExcel}
             onLoadDemoStudents={state.handleLoadDemoStudents}
+            onUseEmailColumn={state.handleUseEmailColumn}
             onExportCsv={state.exportCsv}
             onSelectCurrent={state.setCurrentIndex}
             onToggleSelect={(index) => {
@@ -196,6 +197,7 @@ export const StudioMailPage: React.FC<StudioMailPageProps> = ({ moduleKey, submo
             progressValue={state.progressValue}
             progressMax={state.progressMax}
             progressText={state.progressText}
+            sendLog={state.sendLog}
             previewStudent={state.previewStudent}
             hasLoadedStudents={state.students.length > 0}
             senderName={state.connection.senderName}

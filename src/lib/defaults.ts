@@ -14,7 +14,9 @@ export const LEGACY_STORAGE_PREFIX = 'uss_suficiencia_v3_';
 export const BATCH_DELAY_MS = 1500;
 
 export const DEFAULT_CONNECTION: ConnectionConfig = {
+  // URL /exec de Apps Script: sale de .env (PUBLIC_WEB_APP_URL); si falta, usa la anterior
   webAppUrl:
+    import.meta.env.PUBLIC_WEB_APP_URL?.trim() ||
     'https://script.google.com/macros/s/AKfycbxUL1Z_xGTwTz2ha2UKyrvfxT6gYgw7Ia_JP1px2_UiNtIOAUKTwUTnzPsBpDnGo9mkNQ/exec',
   // La clave no va en el código: sale de .env (PUBLIC_SEND_KEY) o de Configuración
   sendKey: import.meta.env.PUBLIC_SEND_KEY?.trim() || '',
@@ -70,12 +72,12 @@ export const DEFAULT_SOCIALS: SocialLinkItem[] = [
 ];
 
 export const DEFAULT_SIGNATURE: SignatureConfig = {
-  name: 'Ing. Dagner Anibal Chumán Lluen',
-  role: 'Especialista CIS',
-  department: 'Centro de Informática',
+  name: 'Centro de Informática',
+  role: '',
+  department: '',
   phoneLabel: 'Cel:',
-  phone: '986724506',
-  email: 'clluendagnerani@uss.edu.pe',
+  phone: '',
+  email: 'centro.informatica@uss.edu.pe',
   institution: 'Universidad Señor de Sipán',
   website: 'https://www.uss.edu.pe/',
   extraLine: '',
@@ -95,7 +97,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
   legalTextEn: DEFAULT_LEGAL_EN,
 };
 
-export const DEFAULT_SUBJECT = 'Examen de suficiencia – Computación III';
+export const DEFAULT_SUBJECT = 'COMPUTACIÓN PARA GENTE CON EXPERIENCIA';
 
 export const DEFAULT_BODY_HTML = `<p>Hola, <strong>{NOMBRE}</strong>:</p>
 <p style="text-align: justify;">Somos del Centro de Informática de la Universidad Señor de Sipán. Le compartimos la información del <strong>examen de suficiencia de Computación III</strong>, una opción para rendirlo en lugar de llevar el curso completo.</p>

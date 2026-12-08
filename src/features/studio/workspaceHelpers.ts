@@ -73,6 +73,24 @@ export function sanitizeBatchSettings(raw: Partial<BatchSettings>): BatchSetting
   };
 }
 
+/** Firma de los correos masivos: siempre la del Centro, no la de quien inició sesión. */
+export const INSTITUTIONAL_SIGNATURE_KEY = 'signature_cinf';
+
+export function buildInstitutionalSignature(
+  savedPartial?: Partial<SignatureConfig>,
+  logoDataUrl?: string
+): SignatureConfig {
+  return {
+    ...DEFAULT_SIGNATURE,
+    ...savedPartial,
+    socials:
+      Array.isArray(savedPartial?.socials) && savedPartial.socials.length > 0
+        ? savedPartial.socials
+        : DEFAULT_SIGNATURE.socials,
+    logoDataUrl: logoDataUrl || undefined,
+  };
+}
+
 export function buildSignatureFromUser(
   user: AuthUser,
   savedPartial?: Partial<SignatureConfig>,

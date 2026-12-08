@@ -1,5 +1,5 @@
 export type ThemeMode = 'light' | 'dark';
-export type FilterMode = 'all' | 'pending' | 'sent' | 'error' | 'noemail';
+export type FilterMode = 'all' | 'pending' | 'sent' | 'replied' | 'error' | 'noemail';
 export type AssetPlacement = 'inline' | 'attachment' | 'disabled';
 export type ImageAlign = 'left' | 'center' | 'right';
 export type WorkspaceView = 'studio' | 'scripts';
@@ -11,6 +11,8 @@ export interface Student {
   CODIGO: string;
   ESCUELA: string;
   CORREO_INSTITUCIONAL: string;
+  /** Todas las columnas de un Excel subido, por título: permite filtrar como en Excel. */
+  EXTRA?: Record<string, string>;
 }
 
 export type SendChannel = 'gmail_api' | 'apps_script';
@@ -28,6 +30,8 @@ export interface StudentStatus {
   replied?: boolean;
   hasReplyAttachment?: boolean;
   repliedAt?: string;
+  /** El correo rebotó: la dirección no existe o no acepta correo. */
+  bounced?: boolean;
   /** Correo ya enviado por alguien en las últimas horas (control anti-cruce). */
   recentBy?: string;
 }
