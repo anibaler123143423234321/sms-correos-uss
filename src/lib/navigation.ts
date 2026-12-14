@@ -1,11 +1,12 @@
 import type React from 'react';
-import { Columns3, FileSpreadsheet, GraduationCap, KeyRound, Mail, PhoneCall, Send, SlidersHorizontal } from 'lucide-react';
+import { Columns3, FileSpreadsheet, GraduationCap, KeyRound, Mail, MessageCircle, PhoneCall, Send, SlidersHorizontal } from 'lucide-react';
 
-export type ModuleKey = 'correos-masivos' | 'correos-estudiantes' | 'excel-atributos';
+export type ModuleKey = 'correos-masivos' | 'correos-estudiantes' | 'whatsapp' | 'excel-atributos';
 export type CorreosMasivosSubKey = 'suficiencia' | 'guiones' | 'configuracion';
 export type CorreosEstudiantesSubKey = 'estudiantes' | 'estudiantes-config';
+export type WhatsappSubKey = 'whatsapp-envio';
 export type ExcelAtributosSubKey = 'atributos';
-export type SubmoduleKey = CorreosMasivosSubKey | CorreosEstudiantesSubKey | ExcelAtributosSubKey;
+export type SubmoduleKey = CorreosMasivosSubKey | CorreosEstudiantesSubKey | WhatsappSubKey | ExcelAtributosSubKey;
 
 /**
  * Dos espacios de trabajo con contenido propio: «masivos» envía por Apps Script
@@ -60,6 +61,14 @@ export const MODULE_DEF: Record<ModuleKey, ModuleDef> = {
     defaultSubmodule: 'estudiantes',
     href: '/correos-estudiantes/estudiantes',
   },
+  whatsapp: {
+    key: 'whatsapp',
+    label: 'Envío de WhatsApp',
+    description: 'Conexión por QR y envío automático por lotes con pausas anti-bloqueo desde Excel.',
+    icon: MessageCircle,
+    defaultSubmodule: 'whatsapp-envio',
+    href: '/whatsapp',
+  },
   'excel-atributos': {
     key: 'excel-atributos',
     label: 'Atributos desde Excel',
@@ -74,7 +83,7 @@ export const NAV_GROUPS: NavGroupDef[] = [
   {
     id: 'comunicaciones',
     label: 'Comunicaciones',
-    modules: ['correos-masivos', 'correos-estudiantes', 'excel-atributos'],
+    modules: ['correos-masivos', 'correos-estudiantes', 'whatsapp', 'excel-atributos'],
   },
 ];
 
@@ -116,6 +125,15 @@ export const SUBMODULES: Record<ModuleKey, SubmoduleDef[]> = {
       description: 'Conexión OAuth con Google, remitente, firma y variables propias.',
       href: '/correos-estudiantes/configuracion',
       icon: KeyRound,
+    },
+  ],
+  whatsapp: [
+    {
+      key: 'whatsapp-envio',
+      label: 'WhatsApp masivo',
+      description: 'Envío automático por QR con pausas humanas o apertura manual por wa.me.',
+      href: '/whatsapp',
+      icon: MessageCircle,
     },
   ],
   'excel-atributos': [

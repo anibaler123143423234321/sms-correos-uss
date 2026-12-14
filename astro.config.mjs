@@ -8,4 +8,11 @@ export default defineConfig({
     format: 'file',
     assets: '_correos',
   },
+  vite: {
+    server: {
+      watch: {
+        ignored: ['**/whatsapp-server/**', '**/listas-suficiencia/**'],
+      },
+    },
+  },
 });

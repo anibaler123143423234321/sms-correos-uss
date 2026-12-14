@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../layouts/AppPageLayout.astro';
+import { WhatsappPage } from '../features/whatsapp/WhatsappPage';
+---
+
+<AppPageLayout
+  title="Envío de WhatsApp · Correos USS"
+  description="Envío automático de mensajes de WhatsApp por QR con pausas anti-bloqueo desde Excel."
+>
+  <WhatsappPage client:only="react" />
+</AppPageLayout>
