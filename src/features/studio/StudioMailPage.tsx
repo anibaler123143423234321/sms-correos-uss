@@ -211,6 +211,7 @@ export const StudioMailPage: React.FC<StudioMailPageProps> = ({ moduleKey, submo
             onChangeSubject={state.setSubject}
             onChangeBodyHtml={state.setBodyHtml}
             onChangeCustomPlainText={state.setCustomPlainText}
+            onApplyTemplate={state.handleApplyTemplate}
             onResetTemplate={state.handleResetTemplateAndAssets}
             onEditAsset={(asset) => state.setEditingAssetId(asset.id)}
             onUpdateAsset={state.handleUpdateAsset}

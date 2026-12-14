@@ -9,6 +9,8 @@ import {
   DEFAULT_EXAM_VARIABLES,
   DEFAULT_SIGNATURE,
   DEFAULT_SUBJECT,
+  EMAIL_TEMPLATES,
+  type EmailTemplatePreset,
   SAMPLE_PREVIEW_STUDENT,
 } from '../../lib/defaults';
 import {
@@ -229,8 +231,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
       } else {
         setExamVariables(readJsonStorage<ExamVariable[]>('examVariables', DEFAULT_EXAM_VARIABLES));
         const savedSubject = readJsonStorage<string>('subject', readLegacyString('subject') || DEFAULT_SUBJECT);
-        // El asunto anterior por defecto se reemplaza por el nuevo
-        setSubject(savedSubject === 'Examen de suficiencia – Computación III' ? DEFAULT_SUBJECT : savedSubject);
+        setSubject(savedSubject || DEFAULT_SUBJECT);
 
         const savedRichHtml = readJsonStorage<string | null>('bodyHtml', null);
         if (savedRichHtml) {
@@ -713,6 +714,16 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     setAssets((prev) => [...prev, newAsset]);
     invalidateVerification('Recurso de Galería USS agregado. Verifica antes de enviar.');
     addToast(`"${preset.title}" agregado. Pulsa “Ubicar en texto” para insertarlo en el documento.`, 'success');
+  };
+
+  const handleApplyTemplate = (templateId: EmailTemplatePreset['id']) => {
+    const preset = EMAIL_TEMPLATES.find((t) => t.id === templateId);
+    if (!preset) return;
+    setSubject(preset.subject);
+    setBodyHtml(preset.bodyHtml);
+    setCustomPlainText(null);
+    invalidateVerification(`Plantilla «${preset.label}» aplicada.`);
+    addToast(`Plantilla «${preset.label}» cargada.`, 'success');
   };
 
   const handleResetTemplateAndAssets = async () => {
@@ -1674,6 +1685,7 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     handleRemoveAsset,
     handleMoveAsset,
     handleAddPreset,
+    handleApplyTemplate,
     handleResetTemplateAndAssets,
     handleUploadExcel,
     handleLoadDemoStudents,

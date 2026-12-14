@@ -97,7 +97,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
   legalTextEn: DEFAULT_LEGAL_EN,
 };
 
-export const DEFAULT_SUBJECT = 'COMPUTACIÓN PARA GENTE CON EXPERIENCIA';
+export const DEFAULT_SUBJECT = 'Examen de suficiencia – {CURSO}';
 
 export const DEFAULT_BODY_HTML = `<p>Hola, <strong>{NOMBRE}</strong>:</p>
 <p style="text-align: justify;">Somos del Centro de Informática de la Universidad Señor de Sipán. Le recordamos que los cursos regulares de <strong>{CURSO}</strong> ya no volverán a abrirse, por lo que esta es su oportunidad para completar su acreditación mediante el <strong>examen de suficiencia de {CURSO}</strong> sin perder su avance ni llevar el curso completo.</p>
@@ -119,6 +119,35 @@ export const DEFAULT_BODY_HTML = `<p>Hola, <strong>{NOMBRE}</strong>:</p>
 <p style="text-align: justify;">Luego de validar el pago, recibirá los contenidos del examen, el enlace de Zoom y las indicaciones para rendirlo. Se adjunta el afiche informativo. La guía visual de programación y pago está incluida en este mensaje para que puedas consultarla directamente.</p>
 <p>[[IMG:guide]]</p>
 <p>Saludos,</p>`;
+
+export const GEX_SUBJECT = 'COMPUTACIÓN PARA GENTE CON EXPERIENCIA';
+
+export const GEX_BODY_HTML = `<p>Hola, <strong>{NOMBRE}</strong>:</p>
+<p style="text-align: justify;">Somos del Centro de Informática de la Universidad Señor de Sipán. Le compartimos la información sobre las opciones de acreditación en <strong>Computación para Gente con Experiencia (GEX)</strong> correspondientes a su escuela profesional (<strong>{ESCUELA}</strong>).</p>
+<p style="text-align: justify;">Puede revisar los requisitos, modalidades disponibles y registrar su solicitud directamente en el portal oficial del Centro de Informática.</p>
+<p>Saludos,</p>`;
+
+export interface EmailTemplatePreset {
+  id: 'suficiencia' | 'gex';
+  label: string;
+  subject: string;
+  bodyHtml: string;
+}
+
+export const EMAIL_TEMPLATES: EmailTemplatePreset[] = [
+  {
+    id: 'suficiencia',
+    label: 'Examen de suficiencia',
+    subject: DEFAULT_SUBJECT,
+    bodyHtml: DEFAULT_BODY_HTML,
+  },
+  {
+    id: 'gex',
+    label: 'Gente con experiencia (GEX)',
+    subject: GEX_SUBJECT,
+    bodyHtml: GEX_BODY_HTML,
+  },
+];
 
 export const DEFAULT_EXAM_VARIABLES: ExamVariable[] = [
   { key: 'COSTO', label: 'Costo del examen', value: 'S/ 120.00', builtIn: true },

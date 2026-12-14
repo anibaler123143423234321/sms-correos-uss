@@ -73,6 +73,7 @@ interface EmailComposerProps {
   onChangeSubject: (value: string) => void;
   onChangeBodyHtml: (value: string) => void;
   onChangeCustomPlainText: (value: string | null) => void;
+  onApplyTemplate?: (templateId: 'suficiencia' | 'gex') => void;
   onResetTemplate: () => void;
   onEditAsset: (asset: EmailAsset) => void;
   onUpdateAsset: (id: string, patch: Partial<EmailAsset>) => void;
@@ -151,6 +152,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
   onChangeSubject,
   onChangeBodyHtml,
   onChangeCustomPlainText,
+  onApplyTemplate,
   onResetTemplate,
   onEditAsset,
   onUpdateAsset,
@@ -240,7 +242,7 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
               type="text"
               value={subject}
               onChange={(e) => onChangeSubject(e.target.value)}
-              placeholder="COMPUTACIÓN PARA GENTE CON EXPERIENCIA"
+              placeholder="Examen de suficiencia – {CURSO}"
             />
             <button
               type="button"
@@ -254,6 +256,26 @@ export const EmailComposer: React.FC<EmailComposerProps> = ({
           </div>
 
           <div className="compose-top-actions">
+            {onApplyTemplate && (
+              <>
+                <button
+                  type="button"
+                  className="btn-small btn-quiet"
+                  onClick={() => onApplyTemplate('suficiencia')}
+                  title="Cargar plantilla de Examen de Suficiencia ({CURSO} automático)"
+                >
+                  <span>Plantilla: Suficiencia</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-small btn-quiet"
+                  onClick={() => onApplyTemplate('gex')}
+                  title="Cargar plantilla de Computación para Gente con Experiencia (GEX)"
+                >
+                  <span>Plantilla: GEX</span>
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn-small btn-secondary"
