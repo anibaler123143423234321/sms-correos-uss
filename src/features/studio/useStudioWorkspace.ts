@@ -722,8 +722,26 @@ export function useStudioWorkspace({ workspace, autoConnectSheet = false }: UseS
     setSubject(preset.subject);
     setBodyHtml(preset.bodyHtml);
     setCustomPlainText(null);
+
+    const suficienciaIds = new Set(DEFAULT_ASSETS.map((a) => a.id));
+    if (templateId === 'suficiencia') {
+      // Restaura la guía visual en el cuerpo y el afiche adjunto del examen de suficiencia
+      setAssets((prev) => {
+        const personalizados = prev.filter((a) => !suficienciaIds.has(a.id));
+        return [...DEFAULT_ASSETS.map((a) => ({ ...a })), ...personalizados];
+      });
+    } else {
+      // Para GEX quita los recursos propios de Suficiencia y conserva cualquier imagen personalizada
+      setAssets((prev) => prev.filter((a) => !suficienciaIds.has(a.id)));
+    }
+
     invalidateVerification(`Plantilla «${preset.label}» aplicada.`);
-    addToast(`Plantilla «${preset.label}» cargada.`, 'success');
+    addToast(
+      templateId === 'suficiencia'
+        ? `Plantilla «${preset.label}» cargada con guía visual en el cuerpo y afiche adjunto.`
+        : `Plantilla «${preset.label}» cargada.`,
+      'success'
+    );
   };
 
   const handleResetTemplateAndAssets = async () => {
