@@ -100,7 +100,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
 export const DEFAULT_SUBJECT = 'COMPUTACIÓN PARA GENTE CON EXPERIENCIA';
 
 export const DEFAULT_BODY_HTML = `<p>Hola, <strong>{NOMBRE}</strong>:</p>
-<p style="text-align: justify;">Somos del Centro de Informática de la Universidad Señor de Sipán. Le compartimos la información del <strong>examen de suficiencia de Computación III</strong>, una opción para rendirlo en lugar de llevar el curso completo.</p>
+<p style="text-align: justify;">Somos del Centro de Informática de la Universidad Señor de Sipán. Le recordamos que los cursos regulares de <strong>{CURSO}</strong> ya no volverán a abrirse, por lo que esta es su oportunidad para completar su acreditación mediante el <strong>examen de suficiencia de {CURSO}</strong> sin perder su avance ni llevar el curso completo.</p>
 <p><strong>Información del examen</strong></p>
 <ul>
   <li><strong>Costo:</strong> {COSTO}</li>
@@ -134,6 +134,7 @@ export const STUDENT_VARIABLE_KEYS = [
   'CODIGO',
   'ESCUELA',
   'CORREO_INSTITUCIONAL',
+  'CURSO',
 ] as const;
 
 export const DEFAULT_ASSETS: EmailAsset[] = [
@@ -260,7 +261,7 @@ export const DEFAULT_CALL_SCRIPTS: CallScriptItem[] = [
     title: 'Guion para estudiante',
     audience: 'Llamada directa al alumno',
     body: `**Saludo**
-Hola, {NOMBRE}, buenas tardes. Soy Dagner Chumán Lluen, especialista del Centro de Informática de la USS. Te llamo para comentarte una propuesta para terminar tu acreditación de Computación III: puedes rendir el examen de suficiencia como alternativa a llevar el curso completo, sujeto a los requisitos y a la programación del trámite. ¿Tienes un minuto?
+Hola, {NOMBRE}, buenas tardes. Soy Dagner Chumán Lluen, especialista del Centro de Informática de la USS. Te llamo para comentarte una propuesta para terminar tu acreditación de {CURSO}: puedes rendir el examen de suficiencia como alternativa a llevar el curso completo, sujeto a los requisitos y a la programación del trámite. ¿Tienes un minuto?
 
 **Información**
 El examen se basa en los contenidos correspondientes a tu carrera ({ESCUELA}). Por ejemplo, para Arquitectura incluye SketchUp y V-Ray, para Sistemas incluye Linux y terminal, y para Ingeniería incluye S10 y MS Project.
@@ -278,7 +279,7 @@ Si te interesa esta alternativa, puedes programarla en Campus USS. Si tienes dud
     title: 'Guion para papá o apoderado',
     audience: 'Llamada a familiar responsable',
     body: `**Saludo**
-Buenas tardes. Soy Dagner, del Centro de Informática de la USS. Llamo para comentarle una alternativa académica para {NOMBRE}: rendir el examen de suficiencia de Computación III en lugar de llevar el curso completo, sujeto a los requisitos y a la programación del trámite. ¿Se encuentra disponible para conversar un momento?
+Buenas tardes. Soy Dagner, del Centro de Informática de la USS. Llamo para comentarle una alternativa académica para {NOMBRE}: rendir el examen de suficiencia de {CURSO} en lugar de llevar el curso completo, sujeto a los requisitos y a la programación del trámite. ¿Se encuentra disponible para conversar un momento?
 
 **Información**
 El examen se basa en los contenidos correspondientes a la carrera ({ESCUELA}). Se programa en Campus USS, en Procesos en línea → Trámites → Examen de Suficiencia CIS. Luego se realiza el pago dentro de las 48 horas y se envía el comprobante por correo. Tras validarlo, se envían las indicaciones y el enlace de Zoom.

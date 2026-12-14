@@ -49,6 +49,37 @@ export function extractEmail(value: unknown): string {
   return emails.find((item) => /@uss\.edu\.pe$/i.test(item)) || emails[0] || '';
 }
 
+/**
+ * Detecta automáticamente qué curso de Computación le corresponde rendir por
+ * examen de suficiencia según el padrón (COMPUTACION_I/II/III o TRADICIONAL).
+ * - TRADICIONAL = 1 (o COMPUTACION_II = 0) -> Computación II
+ * - TRADICIONAL = 2 (o COMPUTACION_III = 0) -> Computación III
+ */
+export function detectarCursoSuficiencia(student: Student): string {
+  const extra = student.EXTRA || {};
+  const valor = (clave: string): string => {
+    const target = normalizeText(clave);
+    for (const [k, v] of Object.entries(extra)) {
+      if (normalizeText(k) === target) return String(v ?? '').trim();
+    }
+    return '';
+  };
+
+  const c1 = valor('COMPUTACION_I');
+  const c2 = valor('COMPUTACION_II');
+  const c3 = valor('COMPUTACION_III');
+  const trad = valor('TRADICIONAL');
+
+  if (c1 === '0') return 'Computación I';
+  if (c2 === '0' || trad === '1') return 'Computación II';
+  if (c3 === '0' || trad === '2') return 'Computación III';
+
+  const cursoExplicito = valor('CURSO');
+  if (cursoExplicito) return cursoExplicito;
+
+  return 'Computación III';
+}
+
 export function buildVariableMap(
   student: Student,
   examVariables: ExamVariable[],
@@ -61,6 +92,7 @@ export function buildVariableMap(
     CORREO_INSTITUCIONAL: student.CORREO_INSTITUCIONAL || '',
     EMAIL: student.CORREO_INSTITUCIONAL || '',
     CORREO: student.CORREO_INSTITUCIONAL || '',
+    CURSO: detectarCursoSuficiencia(student),
     FIRMA: signature.name || '',
   };
   for (const item of examVariables) {
