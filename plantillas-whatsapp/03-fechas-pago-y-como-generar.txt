@@ -1,0 +1,34 @@
+====================================================================
+03. FECHAS, COSTO, HORARIOS Y "¿CÓMO GENERO EL PAGO?"
+====================================================================
+
+--- A) "¿Cómo genero el pago?" ---
+
+Es súper rápido, hazlo así paso a paso 😊:
+
+1. Entra a *Campus USS* (https://campus.uss.edu.pe) con tu usuario y clave.
+2. En el menú entra a *Procesos en línea* → *Trámites*.
+3. Busca en la lista *Examen de Suficiencia CIS* y dale clic a *Programar* (te saldrá *S/ 120.00*).
+4. Apenas se genere, tienes *48 horas* para pagarlo desde tu app de *Yape, BCP, BBVA* o en *Tesorería* (pagos USS con tu código).
+
+Apenas pagues, guarda tu comprobante y regístralo aquí 👉 https://informatica-uss.vercel.app/suficiencia (ahí subes tu voucher y eliges tu fecha y turno). Si no te aparece el trámite, me envías una captura de pantalla para ayudarte. 🙌
+
+
+--- B) "¿Hasta cuándo hay para pagar?" ---
+
+Tienes plazo máximo hasta el *4 de enero de 2027* para realizar el pago 😊
+
+Solo ten en cuenta un detalle importante: una vez que programes el trámite en *Campus USS*, el sistema te da *48 horas* para pagarlo (BCP, Yape, BBVA o Tesorería); si se vence ese tiempo, se anula y tendrías que programarlo nuevamente.
+
+El examen será el *13 o 14 de enero de 2027* (turno mañana o tarde). Apenas pagues, guarda tu comprobante y regístralo aquí 👉 https://informatica-uss.vercel.app/suficiencia para elegir tu fecha y turno. 🙌
+
+
+--- C) "¿Qué días y en qué horario es el examen? / ¿Es virtual?" ---
+
+El examen es *100% virtual por Zoom* y puedes elegir el día y turno que mejor se acomode a tu horario 😊
+
+📅 *Fechas:* 13 o 14 de enero de 2027
+🕙 *Turno mañana:* 10:00 a. m. a 12:00 p. m.
+🕒 *Turno tarde:* 3:00 p. m. a 5:00 p. m.
+
+Solo realiza tu programación y pago en Campus USS (*S/ 120.00*, máximo hasta el *4 de enero*). Luego subes tu comprobante y eliges tu día y turno en este enlace 👉 https://informatica-uss.vercel.app/suficiencia 🙌

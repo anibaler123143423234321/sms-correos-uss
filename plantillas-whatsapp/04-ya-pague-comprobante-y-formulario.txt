@@ -1,0 +1,31 @@
+====================================================================
+04. CUANDO YA PAGARON, ENVIARON COMPROBANTE O PREGUNTAN POR TEMARIO
+====================================================================
+
+--- A) "Hola, ya hice el pago" / Cuando envían su comprobante ---
+
+¡Muchas gracias por tu pago! 🙌 Ya solo falta que completes tu registro en el formulario oficial. Ahí subes tu comprobante y eliges el día y el turno de tu examen:
+
+👉 https://informatica-uss.vercel.app/suficiencia
+
+📝 *Cómo hacerlo:*
+1. Ingresa tu *código universitario* (10 dígitos) o tu *correo institucional* (@uss.edu.pe). Tus datos se cargan solos.
+2. Si deseas, verifica o actualiza tu celular (es opcional) y coloca el N° de orden de tu pago.
+3. Elige el día (*13 o 14 de enero*) y el turno (*mañana 10:00 a. m. a 12:00 p. m.* o *tarde 3:00 p. m. a 5:00 p. m.*).
+4. Sube la foto o el PDF de tu comprobante y pulsa *Registrar*.
+
+Cuando validemos tu pago, te enviaremos a tu correo institucional el *temario de tu carrera* y el *enlace de Zoom*. Si tienes alguna duda, escríbenos por aquí. 😊
+
+
+--- B) "¿Dónde está el temario / sílabo?" ---
+
+¡Hola! Apenas realices tu pago y registres tu comprobante en 👉 https://informatica-uss.vercel.app/suficiencia, validaremos tu registro y te enviaremos al correo institucional el *temario oficial correspondiente a tu carrera* junto con el *enlace de Zoom* para tu examen. 😊🙌
+
+
+--- C) Recordatorio gentil (para los que leyeron y aún no pagan) ---
+
+¡Hola! Esperamos que estés teniendo un buen día 😊
+
+Te escribimos brevemente para recordarte que el plazo para pagar el *Examen de Suficiencia* vence el *4 de enero de 2027* (*S/ 120.00*). Recuerda que en Ingenierías y Arquitectura no se están abriendo los cursos regulares por falta de cupos, y esperar hasta abril tomaría más tiempo y un costo mayor.
+
+Cuando realices tu pago, solo subes tu voucher y eliges tu fecha/turno aquí 👉 https://informatica-uss.vercel.app/suficiencia. Si necesitas ayuda para programarlo en Campus USS, escríbenos por aquí. 🙌
