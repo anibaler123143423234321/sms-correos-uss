@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: uss-whatsapp-server
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run wsp
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

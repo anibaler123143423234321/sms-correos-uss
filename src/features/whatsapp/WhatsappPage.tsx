@@ -20,7 +20,10 @@ import { parseStudentsFile } from '../../lib/excelParser';
 import { detectarCursoSuficiencia } from '../../lib/emailEngine';
 import type { Student } from '../../lib/types';
 
-const WSP_SERVER_URL = 'http://127.0.0.1:4322';
+const DEFAULT_WSP_SERVER_URL = String(
+  import.meta.env.PUBLIC_WSP_SERVER_URL || 'http://127.0.0.1:4322',
+).replace(/\/+$/, '');
+const WSP_SERVER_URL_KEY = 'uss_wsp_server_url_v1';
 const WSP_SENT_STORAGE_KEY = 'uss_wsp_sent_phones_v1';
 
 // Teléfonos exactos de los 16 estudiantes confirmados en las capturas de WhatsApp
@@ -151,6 +154,19 @@ function formatWhatsappPreviewHtml(text: string): string {
 export const WhatsappPage: React.FC = () => {
   const state = useStudioWorkspace({ workspace: 'masivos', autoConnectSheet: false });
 
+  const [wspServerUrl, setWspServerUrl] = useState<string>(() => {
+    try {
+      const saved = window.localStorage.getItem(WSP_SERVER_URL_KEY);
+      if (saved && /^https?:\/\//i.test(saved.trim())) {
+        return saved.trim().replace(/\/+$/, '');
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_WSP_SERVER_URL;
+  });
+  const [serverUrlDraft, setServerUrlDraft] = useState(wspServerUrl);
+
   const [serverState, setServerState] = useState<WspServerState>({
     status: 'offline',
     qrDataUrl: null,
@@ -184,7 +200,7 @@ export const WhatsappPage: React.FC = () => {
 
   const fetchServerStatus = useCallback(async () => {
     try {
-      const res = await fetch(`${WSP_SERVER_URL}/status`);
+      const res = await fetch(`${wspServerUrl}/status`);
       if (!res.ok) throw new Error('offline');
       const data = await res.json();
       setServerState({
@@ -197,7 +213,7 @@ export const WhatsappPage: React.FC = () => {
     } catch {
       setServerState({ status: 'offline', qrDataUrl: null, phone: null, name: null });
     }
-  }, []);
+  }, [wspServerUrl]);
 
   useEffect(() => {
     fetchServerStatus();
@@ -281,13 +297,29 @@ export const WhatsappPage: React.FC = () => {
     }
   };
 
+  const handleSaveServerUrl = () => {
+    const clean = serverUrlDraft.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//i.test(clean)) {
+      state.addToast('Ingresa una URL válida que empiece por http:// o https://', 'error');
+      return;
+    }
+    setWspServerUrl(clean);
+    setServerUrlDraft(clean);
+    try {
+      window.localStorage.setItem(WSP_SERVER_URL_KEY, clean);
+    } catch {
+      // ignore
+    }
+    state.addToast('URL del servidor WhatsApp actualizada.', 'success');
+  };
+
   const handleLogoutWsp = async () => {
     try {
-      await fetch(`${WSP_SERVER_URL}/logout`, { method: 'POST' });
+      await fetch(`${wspServerUrl}/logout`, { method: 'POST' });
       await fetchServerStatus();
       state.addToast('Sesión de WhatsApp cerrada. Escanea un nuevo QR cuando gustes.', 'info');
     } catch {
-      state.addToast('No se pudo comunicar con el servidor WhatsApp local.', 'error');
+      state.addToast('No se pudo comunicar con el servidor WhatsApp.', 'error');
     }
   };
 
@@ -337,7 +369,7 @@ export const WhatsappPage: React.FC = () => {
       ];
 
       try {
-        const res = await fetch(`${WSP_SERVER_URL}/send`, {
+        const res = await fetch(`${wspServerUrl}/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phone, message, images: imagesPayload }),
@@ -469,6 +501,25 @@ export const WhatsappPage: React.FC = () => {
                 <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#6b7a72' }}>
                   También puedes usar los botones individuales de <strong>wa.me</strong> en la tabla sin encender el servidor.
                 </p>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '10px', alignItems: 'center' }}>
+                  <input
+                    type="url"
+                    value={serverUrlDraft}
+                    onChange={(e) => setServerUrlDraft(e.target.value)}
+                    placeholder="https://tu-wsp-server.onrender.com"
+                    aria-label="URL del servidor WhatsApp"
+                    style={{
+                      flex: 1,
+                      padding: '6px 10px',
+                      fontSize: '12.5px',
+                      borderRadius: '8px',
+                      border: '1px solid #cfd9d2',
+                    }}
+                  />
+                  <button type="button" className="btn-small" onClick={handleSaveServerUrl}>
+                    Guardar URL
+                  </button>
+                </div>
               </div>
             )}
 

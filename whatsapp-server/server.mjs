@@ -11,9 +11,12 @@ import makeWASocket, {
 import QRCode from 'qrcode';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const AUTH_DIR = path.join(__dirname, 'auth');
+const AUTH_DIR = process.env.WSP_AUTH_DIR
+  ? path.resolve(process.env.WSP_AUTH_DIR)
+  : path.join(__dirname, 'auth');
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
-const PORT = Number(process.env.WSP_PORT || 4322);
+const PORT = Number(process.env.PORT || process.env.WSP_PORT || 4322);
+const HOST = process.env.WSP_HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 
 let sock = null;
 let status = 'disconnected'; // 'disconnected' | 'connecting' | 'qr' | 'connected'
@@ -136,6 +139,10 @@ const server = http.createServer(async (req, res) => {
 
   const url = req.url?.split('?')[0] || '/';
 
+  if (req.method === 'GET' && url === '/') {
+    return sendJson(res, 200, { ok: true, service: 'uss-whatsapp-server', status });
+  }
+
   if (req.method === 'GET' && url === '/status') {
     return sendJson(res, 200, {
       ok: true,
@@ -235,7 +242,7 @@ const server = http.createServer(async (req, res) => {
   sendJson(res, 404, { ok: false, error: 'Ruta no encontrada' });
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[WhatsApp Server] Escuchando en http://127.0.0.1:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`[WhatsApp Server] Escuchando en http://${HOST}:${PORT}`);
   startSocket();
 });
