@@ -908,32 +908,42 @@ export const WhatsappMonitorPage: React.FC = () => {
           {serverStatus === 'offline' && (
             <div
               style={{
-                padding: '12px',
+                padding: '12px 14px',
                 borderRadius: '10px',
                 background: 'var(--surface-soft)',
                 border: '1px solid var(--line)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '10px',
+                display: 'grid',
+                gap: '8px',
                 fontSize: '13px',
               }}
             >
-              <span>
-                Inicia el servidor local con <code>npm run wsp</code> para recibir mensajes, etiquetas y resúmenes en tiempo real.
-              </span>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                <input
-                  type="url"
-                  value={serverUrlDraft}
-                  onChange={(e) => setServerUrlDraft(e.target.value)}
-                  style={{ padding: '5px 8px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid var(--line-strong)' }}
-                />
-                <button type="button" className="btn-small" onClick={handleSaveServerUrl}>
-                  Conectar URL
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <span>
+                  {typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname) ? (
+                    <>Inicia el servidor local con <code>npm run wsp</code> para recibir mensajes y usar la IA.</>
+                  ) : (
+                    <>Conectando con el servidor de WhatsApp… (si estuvo inactivo, puede tardar ~30 s en despertar).</>
+                  )}
+                </span>
+                <button type="button" className="btn-small btn-primary" onClick={fetchAll}>
+                  <RefreshCw size={13} />
+                  <span>Reintentar conexión</span>
                 </button>
               </div>
+              <details style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                <summary style={{ cursor: 'pointer' }}>Configuración avanzada de servidor</summary>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '8px' }}>
+                  <input
+                    type="url"
+                    value={serverUrlDraft}
+                    onChange={(e) => setServerUrlDraft(e.target.value)}
+                    style={{ flex: 1, padding: '5px 8px', fontSize: '12.5px', borderRadius: '6px', border: '1px solid var(--line-strong)' }}
+                  />
+                  <button type="button" className="btn-small" onClick={handleSaveServerUrl}>
+                    Guardar URL
+                  </button>
+                </div>
+              </details>
             </div>
           )}
 

@@ -1,6 +1,17 @@
-const DEFAULT_LOCAL_URL = String(
-  import.meta.env.PUBLIC_WSP_SERVER_URL || 'http://127.0.0.1:4322',
-).replace(/\/+$/, '');
+const PRODUCTION_WSP_URL = 'https://uss-whatsapp-server.onrender.com';
+
+function getDefaultWspServerUrl(): string {
+  const fromEnv = String(import.meta.env.PUBLIC_WSP_SERVER_URL || '').trim().replace(/\/+$/, '');
+  if (fromEnv) return fromEnv;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://127.0.0.1:4322';
+    }
+    return PRODUCTION_WSP_URL;
+  }
+  return 'http://127.0.0.1:4322';
+}
 
 export const WSP_SERVER_URL_KEY = 'uss_wsp_server_url_v1';
 
@@ -8,17 +19,24 @@ const SUPABASE_URL = String(import.meta.env.PUBLIC_SUPABASE_URL || '').trim().re
 const SUPABASE_KEY = String(import.meta.env.PUBLIC_SUPABASE_ANON_KEY || '').trim();
 
 export function getInitialWspServerUrl(): string {
+  const fallback = getDefaultWspServerUrl();
   if (typeof window !== 'undefined') {
     try {
       const saved = window.localStorage.getItem(WSP_SERVER_URL_KEY);
       if (saved && /^https?:\/\//i.test(saved.trim())) {
-        return saved.trim().replace(/\/+$/, '');
+        const clean = saved.trim().replace(/\/+$/, '');
+        // En producción nunca dejar guardado 127.0.0.1 por accidente
+        const isProd = !['localhost', '127.0.0.1'].includes(window.location.hostname);
+        if (isProd && /127\.0\.0\.1|localhost/.test(clean)) {
+          return fallback;
+        }
+        return clean;
       }
     } catch {
       // ignore
     }
   }
-  return DEFAULT_LOCAL_URL;
+  return fallback;
 }
 
 export function saveLocalWspServerUrl(url: string): string {
