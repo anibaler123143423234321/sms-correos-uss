@@ -8,4 +8,5 @@ dist/
 shots/
 .agents/
 whatsapp-server/auth/
+whatsapp-server/data/
 listas-suficiencia/

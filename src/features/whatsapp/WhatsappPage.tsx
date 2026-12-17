@@ -372,7 +372,17 @@ export const WhatsappPage: React.FC = () => {
         const res = await fetch(`${wspServerUrl}/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, message, images: imagesPayload }),
+          body: JSON.stringify({
+            phone,
+            message,
+            images: imagesPayload,
+            studentMeta: {
+              name: student.NOMBRE,
+              curso: detectarCursoSuficiencia(student),
+              escuela: student.ESCUELA,
+              codigo: student.CODIGO,
+            },
+          }),
         });
         const data = await res.json();
         if (res.ok && data.ok) {

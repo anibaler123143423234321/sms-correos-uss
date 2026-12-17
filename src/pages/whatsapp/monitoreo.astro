@@ -1,0 +1,11 @@
+---
+import AppPageLayout from '../../layouts/AppPageLayout.astro';
+import { WhatsappMonitorPage } from '../../features/whatsapp/WhatsappMonitorPage';
+---
+
+<AppPageLayout
+  title="Monitoreo WhatsApp IA · Correos USS"
+  description="Monitoreo de chats con etiqueta SUFICIENCIA, resumen automático con IA y respuesta inteligente."
+>
+  <WhatsappMonitorPage client:only="react" />
+</AppPageLayout>

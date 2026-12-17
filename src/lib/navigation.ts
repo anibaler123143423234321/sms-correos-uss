@@ -1,10 +1,10 @@
 import type React from 'react';
-import { Columns3, FileSpreadsheet, GraduationCap, KeyRound, Mail, MessageCircle, PhoneCall, Send, SlidersHorizontal } from 'lucide-react';
+import { Bot, Columns3, FileSpreadsheet, GraduationCap, KeyRound, Mail, MessageCircle, PhoneCall, Send, SlidersHorizontal } from 'lucide-react';
 
 export type ModuleKey = 'correos-masivos' | 'correos-estudiantes' | 'whatsapp' | 'excel-atributos';
 export type CorreosMasivosSubKey = 'suficiencia' | 'guiones' | 'configuracion';
 export type CorreosEstudiantesSubKey = 'estudiantes' | 'estudiantes-config';
-export type WhatsappSubKey = 'whatsapp-envio';
+export type WhatsappSubKey = 'whatsapp-envio' | 'whatsapp-monitoreo';
 export type ExcelAtributosSubKey = 'atributos';
 export type SubmoduleKey = CorreosMasivosSubKey | CorreosEstudiantesSubKey | WhatsappSubKey | ExcelAtributosSubKey;
 
@@ -134,6 +134,13 @@ export const SUBMODULES: Record<ModuleKey, SubmoduleDef[]> = {
       description: 'Envío automático por QR con pausas humanas o apertura manual por wa.me.',
       href: '/whatsapp',
       icon: MessageCircle,
+    },
+    {
+      key: 'whatsapp-monitoreo',
+      label: 'Monitoreo y Respuesta IA',
+      description: 'Monitorea chats por etiqueta SUFICIENCIA, resume con IA y responde automáticamente.',
+      href: '/whatsapp/monitoreo',
+      icon: Bot,
     },
   ],
   'excel-atributos': [
