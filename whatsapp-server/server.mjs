@@ -292,10 +292,10 @@ async function sendPublicImage(chat, targetJid, publicPath) {
   return sendMediaToChat(chat, targetJid, file);
 }
 
-async function runAnalysisAndMaybeAutoReply(chat, { isNewIncoming = false, regenerate = false, mode = 'auto' } = {}) {
+async function runAnalysisAndMaybeAutoReply(chat, { isNewIncoming = false, regenerate = false, mode = 'auto', curso = '', carrera = '' } = {}) {
   try {
     const chatWithLabels = { ...chat, labels: resolveChatLabels(store, chat) };
-    const analysis = await analyzeConversation(chatWithLabels, monitorConfig, { regenerate, mode });
+    const analysis = await analyzeConversation(chatWithLabels, monitorConfig, { regenerate, mode, curso, carrera });
     chat.aiSummary = analysis.resumen;
     chat.aiIntent = analysis.intencion;
     chat.aiPriority = analysis.prioridad;
@@ -1017,7 +1017,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && action === '/analyze') {
       const body = await readBody(req).catch(() => ({}));
       const mode = body?.mode === 'gex' || body?.mode === 'suficiencia' ? body.mode : 'auto';
-      await runAnalysisAndMaybeAutoReply(chat, { isNewIncoming: false, regenerate: true, mode });
+      const curso = typeof body?.curso === 'string' ? body.curso.trim() : '';
+      const carrera = typeof body?.carrera === 'string' ? body.carrera.trim() : '';
+      await runAnalysisAndMaybeAutoReply(chat, { isNewIncoming: false, regenerate: true, mode, curso, carrera });
       return sendJson(res, 200, { ok: true, chat: serializeChatSummary(chat) });
     }
 
@@ -1083,10 +1085,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: 'WhatsApp no está conectado.' });
       }
       try {
-        const { message, attachGuide, attachments } = await readBody(req, 45e6);
+        const { message, attachGuide, attachTemarioPath, attachments } = await readBody(req, 45e6);
         const text = String(message || '').trim();
         const extraFiles = Array.isArray(attachments) ? attachments : [];
-        if (!text && !attachGuide && extraFiles.length === 0) {
+        const safeTemario =
+          typeof attachTemarioPath === 'string' && attachTemarioPath.startsWith('media/temarios/')
+            ? attachTemarioPath
+            : '';
+        if (!text && !attachGuide && !safeTemario && extraFiles.length === 0) {
           return sendJson(res, 400, { ok: false, error: 'Escribe una respuesta o adjunta un archivo antes de enviar.' });
         }
 
@@ -1106,6 +1112,15 @@ const server = http.createServer(async (req, res) => {
 
         if (attachGuide) {
           await sendGuideImages(chat, targetJid);
+        }
+
+        if (safeTemario) {
+          const file = readPublicFile(safeTemario);
+          if (file) {
+            await sleep(450);
+            const sentTem = await sendMediaToChat(chat, targetJid, file);
+            lastId = sentTem?.key?.id || lastId;
+          }
         }
 
         for (const att of extraFiles) {

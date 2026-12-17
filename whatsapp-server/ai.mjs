@@ -20,6 +20,10 @@ REGLAS Y DATOS EXACTOS DEL EXAMEN DE SUFICIENCIA USS:
    - Si no le aparece el trámite en Campus USS, pedirle una captura de pantalla para ayudarle.
    - Si ya pagó o envía foto de voucher, felicitarlo y pedirle que lo registre en https://informatica-uss.vercel.app/suficiencia para elegir su fecha y turno.
    - Si pregunta por Computación II o qué curso le falta, indicar que depende de su plan/padrón (Computación II o III) y que podemos verificarlo con su código o nombre completo.
+   - REGLA ESTRICTA SOBRE TEMARIO / CONTENIDOS DEL EXAMEN:
+     * NUNCA inventes temas ni menciones cursos como "Estructuras de Datos" o "Programación Orientada a Objetos (POO)".
+     * El documento completo del temario se entrega ÚNICAMENTE después de que el estudiante realice y valide su pago de *S/ 120.00*.
+     * Si el estudiante pregunta por el temario o qué temas vienen antes de pagar, dale solo una breve introducción general (indicando que es una evaluación práctica de herramientas informáticas aplicadas a su carrera, nivel Computación II o III según corresponda) y explícale que apenas programe y pague los *S/ 120.00* en Campus USS y registre su comprobante en https://informatica-uss.vercel.app/suficiencia, se le enviará el temario completo y el enlace de Zoom.
    - NUNCA asegures que "no necesita estar al día con sus pagos del ciclo" ni inventes reglas de tesorería. Si el estudiante dice que paga su ciclo a fines de enero o pregunta si puede dar el examen teniendo pagos pendientes del ciclo:
      1) Aclárale que el Examen de Suficiencia es el *13 o 14 de enero de 2027* y el pago de *S/ 120.00* tiene plazo máximo hasta el *4 de enero de 2027* (no se puede programar a fines de enero para esta fecha).
      2) Indícale que pruebe ingresar a *Campus USS → Procesos en línea → Trámites → Examen de Suficiencia CIS → Programar*: si el sistema le permite generar el trámite normalmente, podrá pagar solo los *S/ 120.00*; si Campus USS le muestra algún bloqueo por cuotas pendientes del ciclo o no le aparece el trámite, que nos envíe una captura de pantalla para revisar su caso.
@@ -103,14 +107,16 @@ function formatTranscript(chat) {
     .join('\n');
 }
 
-function buildUserPrompt(chat, customContext, { regenerate = false, previousReply = '', mode = 'auto' } = {}) {
+function buildUserPrompt(chat, customContext, { regenerate = false, previousReply = '', mode = 'auto', curso = '', carrera = '' } = {}) {
   const isGex = detectIsGex(chat, mode);
   const knowledge = isGex ? GEX_KNOWLEDGE : SUFICIENCIA_KNOWLEDGE;
+  const resolvedCurso = curso || chat.curso;
+  const resolvedEscuela = carrera || chat.escuela;
   const studentMeta = [
     chat.name ? `Nombre: ${chat.name}` : null,
     chat.codigo ? `Código: ${chat.codigo}` : null,
-    chat.escuela ? `Escuela: ${chat.escuela}` : null,
-    chat.curso ? `Curso asignado: ${chat.curso}` : null,
+    resolvedEscuela ? `Escuela/Carrera: ${resolvedEscuela}` : null,
+    resolvedCurso ? `Curso asignado: ${resolvedCurso}` : null,
     isGex ? 'Modalidad/Etiqueta: GEX (Gente con Experiencia)' : 'Modalidad/Etiqueta: Examen de Suficiencia',
   ]
     .filter(Boolean)
@@ -355,6 +361,18 @@ export function analyzeLocalFallback(chat, { regenerate = false, previousReply =
     };
   }
 
+  if (/(temario|silabo|contenido|que viene|temas|estudiar|repasar)/.test(text)) {
+    const escuelaLabel = chat.escuela ? ` de *${chat.escuela}*` : '';
+    return {
+      resumen: 'Consulta por el temario o contenidos que vendrán en el Examen de Suficiencia.',
+      intencion: 'consulta_fechas',
+      prioridad: 'alta',
+      respuestaSugerida: `${saludo}, el *Examen de Suficiencia de ${curso}*${escuelaLabel} es una evaluación práctica de herramientas informáticas aplicadas a tu carrera.\n\n📌 El documento completo con el temario detallado y los materiales se te envía *una vez realizado y validado el pago de S/ 120.00*.\n\nPuedes programar tu pago en *Campus USS → Trámites → Examen de Suficiencia CIS* (hasta el *4 de enero*) y luego registrar tu voucher aquí 👉 https://informatica-uss.vercel.app/suficiencia para enviarte tu temario de inmediato. 🙌`,
+      adjuntarGuia: true,
+      shouldAutoReply: true,
+    };
+  }
+
   if (/(fecha|cuando es|horario|turno|hora|virtual|zoom|presencial|hasta cuando)/.test(text)) {
     return {
       resumen: 'Consulta por las fechas, horarios, modalidad Zoom o plazo de pago del examen.',
@@ -408,11 +426,15 @@ export async function analyzeConversation(chat, config = {}, options = {}) {
 
   const regenerate = Boolean(options.regenerate);
   const mode = options.mode || 'auto';
+  const curso = options.curso || '';
+  const carrera = options.carrera || '';
   const temperature = regenerate ? 0.7 : 0.3;
   const prompt = buildUserPrompt(chat, config.customContext || '', {
     regenerate,
     previousReply: chat.aiSuggestedReply || '',
     mode,
+    curso,
+    carrera,
   });
 
   let lastProviderError = '';

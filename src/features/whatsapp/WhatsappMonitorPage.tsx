@@ -60,6 +60,42 @@ interface PendingAttachment {
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '🎉', '✅'];
 
+type SuficienciaCurso = 'Computación II' | 'Computación III';
+type SuficienciaCarrera = 'civil' | 'arquitectura' | 'mecanica' | 'sistemas';
+
+const CARRERAS_SUFICIENCIA: Array<{ key: SuficienciaCarrera; label: string; fullName: string }> = [
+  { key: 'civil', label: 'Ing. Civil', fullName: 'Ingeniería Civil' },
+  { key: 'arquitectura', label: 'Arquitectura', fullName: 'Arquitectura' },
+  { key: 'mecanica', label: 'Ing. Mecánica', fullName: 'Ingeniería Mecánica Eléctrica' },
+  { key: 'sistemas', label: 'Ing. de Sistemas', fullName: 'Ingeniería de Sistemas' },
+];
+
+function getTemarioPublicPath(curso: SuficienciaCurso, carrera: SuficienciaCarrera): string {
+  const folder = curso === 'Computación II' ? 'computacion-ii' : 'computacion-iii';
+  const ext = curso === 'Computación II' && carrera === 'civil' ? 'jpeg' : 'png';
+  return `media/temarios/${folder}/${carrera}.${ext}`;
+}
+
+function detectCarreraKey(escuela?: string): SuficienciaCarrera | '' {
+  const n = String(escuela || '').toLowerCase();
+  if (n.includes('civil')) return 'civil';
+  if (n.includes('arquitectura')) return 'arquitectura';
+  if (n.includes('mecanica') || n.includes('mecánica')) return 'mecanica';
+  if (n.includes('sistema')) return 'sistemas';
+  return '';
+}
+
+function buildTemarioIntroTemplate(
+  studentName: string,
+  curso: SuficienciaCurso,
+  carrera: SuficienciaCarrera,
+): string {
+  const first = String(studentName || '').trim().split(/\s+/)[0];
+  const saludo = first && !/^\+?\d+$/.test(first) ? `Hola ${first}` : '¡Hola!';
+  const carreraInfo = CARRERAS_SUFICIENCIA.find((c) => c.key === carrera)?.fullName || carrera;
+  return `${saludo}, en el *Examen de Suficiencia de ${curso}* para *${carreraInfo}* evaluamos de forma práctica el manejo de las herramientas informáticas aplicadas a tu carrera.\n\n📌 *Importante:* Para enviarte el *documento completo con el temario detallado* y el enlace de Zoom, primero debes realizar el pago de *S/ 120.00* en *Campus USS* (plazo máximo *4 de enero*).\n\nApenas realices tu pago, registra tu voucher aquí 👉 https://informatica-uss.vercel.app/suficiencia y te enviaremos el temario completo al instante. 🙌`;
+}
+
 function getInitials(name: string): string {
   const parts = String(name || 'US')
     .replace(/^\+/, '')
@@ -259,6 +295,9 @@ export const WhatsappMonitorPage: React.FC = () => {
 
   const [replyDraft, setReplyDraft] = useState('');
   const [attachGuide, setAttachGuide] = useState(false);
+  const [attachTemario, setAttachTemario] = useState(false);
+  const [selectedCurso, setSelectedCurso] = useState<SuficienciaCurso>('Computación III');
+  const [selectedCarrera, setSelectedCarrera] = useState<SuficienciaCarrera | ''>('');
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
@@ -359,6 +398,8 @@ export const WhatsappMonitorPage: React.FC = () => {
     setActiveChat(null);
     setReplyDraft('');
     setAttachGuide(false);
+    setAttachTemario(false);
+    setSelectedCarrera('');
     setAttachments([]);
   }, []);
 
@@ -384,6 +425,9 @@ export const WhatsappMonitorPage: React.FC = () => {
     setSelectedJid(chat.jid);
     setReplyDraft('');
     setAttachGuide(false);
+    setAttachTemario(false);
+    setSelectedCurso(chat.curso === 'Computación II' ? 'Computación II' : 'Computación III');
+    setSelectedCarrera(detectCarreraKey(chat.escuela));
     setAttachments([]);
     await fetchChatDetail(chat.jid);
   };
@@ -584,10 +628,17 @@ export const WhatsappMonitorPage: React.FC = () => {
         : labelFilter.toUpperCase().includes('SUFICIENCIA')
           ? 'suficiencia'
           : 'auto';
+      const carreraName = selectedCarrera
+        ? CARRERAS_SUFICIENCIA.find((c) => c.key === selectedCarrera)?.fullName || ''
+        : '';
       const res = await fetch(`${wspServerUrl}/monitor/chats/${encodeURIComponent(activeChat.jid)}/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: activeMode }),
+        body: JSON.stringify({
+          mode: activeMode,
+          curso: selectedCurso,
+          carrera: carreraName,
+        }),
       });
       const data = await res.json();
       if (res.ok && data.ok && data.chat) {
@@ -697,7 +748,9 @@ export const WhatsappMonitorPage: React.FC = () => {
 
   const handleSendReply = async () => {
     if (!activeChat) return;
-    if (!replyDraft.trim() && !attachGuide && attachments.length === 0) return;
+    const temarioPath =
+      attachTemario && selectedCarrera ? getTemarioPublicPath(selectedCurso, selectedCarrera) : '';
+    if (!replyDraft.trim() && !attachGuide && !temarioPath && attachments.length === 0) return;
     setSendingReply(true);
     try {
       const res = await fetch(`${wspServerUrl}/monitor/chats/${encodeURIComponent(activeChat.jid)}/reply`, {
@@ -706,6 +759,7 @@ export const WhatsappMonitorPage: React.FC = () => {
         body: JSON.stringify({
           message: replyDraft.trim(),
           attachGuide,
+          attachTemarioPath: temarioPath || undefined,
           attachments: attachments.map((a) => ({
             name: a.name,
             mimetype: a.mimetype,
@@ -719,6 +773,7 @@ export const WhatsappMonitorPage: React.FC = () => {
         setActiveChat(data.chat);
         setReplyDraft('');
         setAttachGuide(false);
+        setAttachTemario(false);
         setAttachments([]);
         state.addToast('Enviado por WhatsApp', 'success');
         fetchAll();
@@ -1789,6 +1844,68 @@ export const WhatsappMonitorPage: React.FC = () => {
                     </div>
                   )}
 
+                  {/* Selector rápido de Curso + Carrera para introducción de temario */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      flexWrap: 'wrap',
+                      padding: '6px 10px',
+                      borderRadius: '8px',
+                      background: 'var(--surface-soft)',
+                      border: '1px solid var(--line)',
+                      fontSize: '12px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, color: 'var(--muted)' }}>Temario:</span>
+                    {(['Computación II', 'Computación III'] as SuficienciaCurso[]).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCurso(c);
+                          if (selectedCarrera) {
+                            setReplyDraft(buildTemarioIntroTemplate(activeChat.name, c, selectedCarrera));
+                          }
+                        }}
+                        style={{
+                          minHeight: '26px',
+                          padding: '2px 8px',
+                          fontSize: '11.5px',
+                          borderRadius: '6px',
+                          border: selectedCurso === c ? '1px solid var(--brand-2)' : '1px solid var(--line)',
+                          background: selectedCurso === c ? 'var(--brand-2)' : 'var(--surface)',
+                          color: selectedCurso === c ? '#ffffff' : 'var(--ink)',
+                        }}
+                      >
+                        {c === 'Computación II' ? 'Comp. II' : 'Comp. III'}
+                      </button>
+                    ))}
+                    <span style={{ color: 'var(--line-strong)' }}>|</span>
+                    {CARRERAS_SUFICIENCIA.map((car) => (
+                      <button
+                        key={car.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCarrera(car.key);
+                          setReplyDraft(buildTemarioIntroTemplate(activeChat.name, selectedCurso, car.key));
+                        }}
+                        style={{
+                          minHeight: '26px',
+                          padding: '2px 8px',
+                          fontSize: '11.5px',
+                          borderRadius: '6px',
+                          border: selectedCarrera === car.key ? '1px solid var(--brand-2)' : '1px solid var(--line)',
+                          background: selectedCarrera === car.key ? 'var(--surface-tint)' : 'var(--surface)',
+                          color: selectedCarrera === car.key ? 'var(--brand-2)' : 'var(--ink)',
+                        }}
+                      >
+                        {car.label}
+                      </button>
+                    ))}
+                  </div>
+
                   <textarea
                     rows={3}
                     value={replyDraft}
@@ -1805,14 +1922,33 @@ export const WhatsappMonitorPage: React.FC = () => {
                   />
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
-                      <input
-                        type="checkbox"
-                        checked={attachGuide}
-                        onChange={(e) => setAttachGuide(e.target.checked)}
-                      />
-                      <span>Adjuntar afiche y guía de pago en Campus USS</span>
-                    </label>
+                    <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px' }}>
+                        <input
+                          type="checkbox"
+                          checked={attachGuide}
+                          onChange={(e) => setAttachGuide(e.target.checked)}
+                        />
+                        <span>Adjuntar afiche y guía de pago en Campus USS</span>
+                      </label>
+
+                      {selectedCarrera && (
+                        <label
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--brand-2)' }}
+                          title="Enviar el temario completo solo si el estudiante ya pagó los S/ 120.00"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={attachTemario}
+                            onChange={(e) => setAttachTemario(e.target.checked)}
+                          />
+                          <span>
+                            Adjuntar temario ({selectedCurso === 'Computación II' ? 'Comp. II' : 'Comp. III'} ·{' '}
+                            {CARRERAS_SUFICIENCIA.find((c) => c.key === selectedCarrera)?.label})
+                          </span>
+                        </label>
+                      )}
+                    </div>
 
                     <button
                       type="button"
