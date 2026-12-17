@@ -31,6 +31,66 @@ ESTILO DE RESPUESTA WHATSAPP:
 - Si el estudiante solo dice "Gracias", "Ok", "Listo" o "No me interesa", marca shouldAutoReply = false.
 `;
 
+const GEX_KNOWLEDGE = `
+Eres el asistente oficial del Centro de Informática de la Universidad Señor de Sipán (USS) atendiendo por WhatsApp a estudiantes del programa **Gente con Experiencia (GEX)** sobre cómo acreditar Computación.
+
+PORTAL OFICIAL GEX:
+- Enlace: https://informatica-uss.vercel.app/gex
+- Ingreso: Con correo institucional (@uss.edu.pe) o código institucional.
+- Cierre de solicitudes / inscripciones: Hasta el *25 de diciembre de 2026*.
+
+LAS 4 OPCIONES OFICIALES PARA ACREDITAR COMPUTACIÓN EN GEX:
+1. *Programa GEX (Curso de acreditación)* — *S/ 550.00 total* (precio único ya rebajado, sin descuentos):
+   - *Inicio:* 4 de enero de 2027 (programa único del año, dura 8 meses).
+   - *Horario:* Viernes de 7:00 p. m. a 10:00 p. m. (sección única, sesiones en vivo en Aula USS + asincrónicas).
+   - *Cronograma de pagos:*
+     • Enero, Febrero y Marzo 2027: *S/ 100.00 por mes* (vencen 4 de enero, 4 de febrero y 4 de marzo).
+     • Abril a Julio 2027: *Gratis (S/ 0.00)* en Plataforma Cisco NetAcad (1 curso por mes, aprobación obligatoria).
+     • Agosto 2027: *S/ 250.00* (Examen de certificación de Google).
+   - *Importante:* Finanzas del Estudiante programa las cuotas manualmente (el estudiante no las programa en Campus).
+   - *Documento:* Certificado de 50 horas y constancia (requiere pago de tasa administrativa).
+
+2. *Validación de competencias (Reconocimiento de experiencia)* — *S/ 340.00*:
+   - Dirigido a quienes ya trabajan usando herramientas digitales y quieren acreditar con un examen (Microsoft Word o Excel), sin cursar.
+   - *Requisito:* Entrevista previa con el Centro de Informática (se solicita en https://informatica-uss.vercel.app/gex eligiendo turno Mañana, Tarde o Sábado) y no estar matriculado en el curso.
+   - *Documento:* Solo constancia (no se emite certificado).
+
+3. *Convalidación (Estudios previos)* — *S/ 120.00*:
+   - Dirigido a quienes tienen *título profesional o título técnico legalizado* en Computación o carrera afín + *certificado de estudios* de institución reconocida.
+   - *Documento:* Solo constancia (no se emite certificado).
+   - *Regla obligatoria sobre el pago y proceso:*
+     1) Primero presenta/sube su documentación en https://informatica-uss.vercel.app/gex.
+     2) Para realizar el pago, primero se procederá con la *revisión de la documentación presentada*.
+     3) De encontrarse todo conforme, *se le notificará mediante correo electrónico* para que pueda efectuar el pago correspondiente (*S/ 120.00*) y, posteriormente, proceder con la convalidación. (Nunca le digas que pague antes de la revisión).
+
+4. *PROTECH XP (Modelo académico)* — *S/ 420.00 por cada curso de la ruta*:
+   - 3 cursos de ruta de aprendizaje + 1 taller de certificación internacional Microsoft Office (sesiones en vivo por Zoom + certificado Cisco gratis).
+
+TURNOS DE ATENCIÓN CINF (para entrevistas o consultas):
+- Mañana: Lunes a viernes 8:00 a. m. – 1:00 p. m.
+- Tarde: Lunes a viernes 2:00 p. m. – 6:00 p. m.
+- Sábado: 9:00 a. m. – 12:00 p. m.
+
+ESTILO DE RESPUESTA WHATSAPP:
+- Tono cálido, directo, claro y respetuoso.
+- Usa formato WhatsApp (*negritas* con un asterisco) y máximo 2 o 3 emojis útiles.
+- Respuesta concisa (máximo 6-8 líneas), adaptada exactamente a lo que preguntó el estudiante en los últimos mensajes.
+- Siempre incluye el enlace https://informatica-uss.vercel.app/gex cuando corresponda inscribirse, pedir entrevista o subir documentos.
+`;
+
+function detectIsGex(chat, mode) {
+  if (mode === 'gex') return true;
+  if (mode === 'suficiencia') return false;
+  const labels = (chat.labels || []).map((l) => String(l).toUpperCase());
+  if (labels.some((l) => l.includes('GEX'))) return true;
+  if (labels.some((l) => l.includes('SUFICIENCIA'))) return false;
+  const fullText = (chat.messages || []).map((m) => m.text || '').join(' ').toLowerCase();
+  if (/(gex|gente con experiencia|convalidaci|validaci|protech|550|340|viernes.*7)/.test(fullText)) {
+    return true;
+  }
+  return false;
+}
+
 function formatTranscript(chat) {
   const recent = [...(chat.messages || [])]
     .sort((a, b) => Number(a?.timestamp || 0) - Number(b?.timestamp || 0))
@@ -43,12 +103,15 @@ function formatTranscript(chat) {
     .join('\n');
 }
 
-function buildUserPrompt(chat, customContext, { regenerate = false, previousReply = '' } = {}) {
+function buildUserPrompt(chat, customContext, { regenerate = false, previousReply = '', mode = 'auto' } = {}) {
+  const isGex = detectIsGex(chat, mode);
+  const knowledge = isGex ? GEX_KNOWLEDGE : SUFICIENCIA_KNOWLEDGE;
   const studentMeta = [
     chat.name ? `Nombre: ${chat.name}` : null,
     chat.codigo ? `Código: ${chat.codigo}` : null,
     chat.escuela ? `Escuela: ${chat.escuela}` : null,
     chat.curso ? `Curso asignado: ${chat.curso}` : null,
+    isGex ? 'Modalidad/Etiqueta: GEX (Gente con Experiencia)' : 'Modalidad/Etiqueta: Examen de Suficiencia',
   ]
     .filter(Boolean)
     .join(' | ');
@@ -58,7 +121,7 @@ function buildUserPrompt(chat, customContext, { regenerate = false, previousRepl
     : '';
 
   return `
-${SUFICIENCIA_KNOWLEDGE}
+${knowledge}
 ${customContext ? `\nINDICACIONES ADICIONALES DEL COORDINADOR:\n${customContext}\n` : ''}${regenNote}
 DATOS DEL ESTUDIANTE:
 ${studentMeta || 'Sin datos de padrón vinculados aún'}
@@ -157,7 +220,7 @@ async function callOpenAI(prompt, apiKey, temperature = 0.3) {
   });
 }
 
-export function analyzeLocalFallback(chat, { regenerate = false, previousReply = '' } = {}) {
+export function analyzeLocalFallback(chat, { regenerate = false, previousReply = '', mode = 'auto' } = {}) {
   const lastIncoming = [...(chat.messages || [])].reverse().find((m) => !m.fromMe);
   const raw = (lastIncoming?.text || chat.lastMessageText || '').trim();
   const text = raw
@@ -168,6 +231,58 @@ export function analyzeLocalFallback(chat, { regenerate = false, previousReply =
   const firstName = (chat.name || '').split(' ')[0];
   const saludo = firstName && !/^\d+$/.test(firstName) ? `Hola ${firstName}` : '¡Hola!';
   const curso = chat.curso || 'Computación';
+  const isGex = detectIsGex(chat, mode);
+
+  if (isGex && raw) {
+    if (/^(gracias|muchas gracias|ok|okay|listo|vale|perfecto|entendido|genial)[!.\s]*$/.test(text)) {
+      return {
+        resumen: `El estudiante agradeció o confirmó recepción ("${raw}").`,
+        intencion: 'agradecido',
+        prioridad: 'baja',
+        respuestaSugerida: '¡Con gusto! Recuerda que puedes gestionar tu trámite en https://informatica-uss.vercel.app/gex. Quedamos atentos. 🙌',
+        adjuntarGuia: false,
+        shouldAutoReply: false,
+      };
+    }
+    if (/(convalida|titulo|tecnico)/.test(text)) {
+      return {
+        resumen: 'Consulta por Convalidación de Computación con título técnico/profesional.',
+        intencion: 'duda_curso',
+        prioridad: 'alta',
+        respuestaSugerida: `${saludo}, si cuentas con *título profesional o técnico legalizado* en Computación o carrera afín + *certificado de estudios*, puedes solicitar la *Convalidación* (*S/ 120.00*, emite constancia) subiendo tus documentos hasta el *25 de diciembre* aquí 👉 https://informatica-uss.vercel.app/gex\n\nPara realizar el pago, primero se procederá con la *revisión de la documentación presentada*. De encontrarse todo conforme, *se te notificará mediante correo electrónico* para que puedas efectuar el pago correspondiente y, posteriormente, proceder con la convalidación. 🙌`,
+        adjuntarGuia: false,
+        shouldAutoReply: true,
+      };
+    }
+    if (/(valida|entrevista|examen|experiencia)/.test(text)) {
+      return {
+        resumen: 'Consulta por Validación de competencias por experiencia laboral.',
+        intencion: 'duda_curso',
+        prioridad: 'alta',
+        respuestaSugerida: `${saludo}, con *Validación de competencias* (*S/ 340.00*) acreditas rindiendo un examen de Word o Excel sin llevar el curso (emite constancia).\n\nPrimero debes pasar una *entrevista previa*; solicítala hasta el *25 de diciembre* eligiendo tu turno aquí 👉 https://informatica-uss.vercel.app/gex`,
+        adjuntarGuia: false,
+        shouldAutoReply: true,
+      };
+    }
+    if (/(protech)/.test(text)) {
+      return {
+        resumen: 'Consulta por la modalidad PROTECH XP.',
+        intencion: 'duda_curso',
+        prioridad: 'media',
+        respuestaSugerida: `${saludo}, *PROTECH XP* consta de 3 cursos de tu ruta + 1 taller de certificación internacional Microsoft Office (*S/ 420.00* por cada curso, en vivo por Zoom + certificado Cisco gratis).\n\nRevisa horarios y regístrate hasta el *25 de diciembre* aquí 👉 https://informatica-uss.vercel.app/gex`,
+        adjuntarGuia: false,
+        shouldAutoReply: true,
+      };
+    }
+    return {
+      resumen: `Consulta GEX: "${raw.slice(0, 100)}"`,
+      intencion: 'interesado',
+      prioridad: 'alta',
+      respuestaSugerida: `${saludo}, en el portal *GEX* tienes 4 formas de acreditar Computación (solicitudes hasta el *25 de diciembre*):\n• *Programa GEX* (*S/ 550* en cuotas: 3×S/ 100 + Cisco gratis + S/ 250 Google, inicia 4 de enero, viernes 7–10 p. m.)\n• *Validación de competencias* (*S/ 340*, entrevista previa + examen)\n• *Convalidación* (*S/ 120*, con título técnico/profesional)\n• *PROTECH XP* (*S/ 420* c/curso)\n\nIngresa con tu correo/código USS aquí 👉 https://informatica-uss.vercel.app/gex`,
+      adjuntarGuia: false,
+      shouldAutoReply: true,
+    };
+  }
 
   if (!raw) {
     return {
@@ -292,10 +407,12 @@ export async function analyzeConversation(chat, config = {}, options = {}) {
   const openaiKey = (config.openaiApiKey || process.env.OPENAI_API_KEY || '').trim();
 
   const regenerate = Boolean(options.regenerate);
+  const mode = options.mode || 'auto';
   const temperature = regenerate ? 0.7 : 0.3;
   const prompt = buildUserPrompt(chat, config.customContext || '', {
     regenerate,
     previousReply: chat.aiSuggestedReply || '',
+    mode,
   });
 
   let lastProviderError = '';
@@ -342,7 +459,7 @@ export async function analyzeConversation(chat, config = {}, options = {}) {
   }
 
   return {
-    ...analyzeLocalFallback(chat, { regenerate, previousReply: chat.aiSuggestedReply || '' }),
+    ...analyzeLocalFallback(chat, { regenerate, previousReply: chat.aiSuggestedReply || '', mode }),
     aiSource: lastProviderError ? `local (${lastProviderError})` : 'local',
   };
 }

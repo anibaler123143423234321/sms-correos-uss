@@ -19,11 +19,13 @@ import { useStudioWorkspace } from '../studio/useStudioWorkspace';
 import { parseStudentsFile } from '../../lib/excelParser';
 import { detectarCursoSuficiencia } from '../../lib/emailEngine';
 import type { Student } from '../../lib/types';
+import {
+  fetchSharedWspServerUrl,
+  getInitialWspServerUrl,
+  publishSharedWspServerUrl,
+  saveLocalWspServerUrl,
+} from '../../lib/wspServerConfig';
 
-const DEFAULT_WSP_SERVER_URL = String(
-  import.meta.env.PUBLIC_WSP_SERVER_URL || 'http://127.0.0.1:4322',
-).replace(/\/+$/, '');
-const WSP_SERVER_URL_KEY = 'uss_wsp_server_url_v1';
 const WSP_SENT_STORAGE_KEY = 'uss_wsp_sent_phones_v1';
 
 // Teléfonos exactos de los 16 estudiantes confirmados en las capturas de WhatsApp
@@ -154,18 +156,17 @@ function formatWhatsappPreviewHtml(text: string): string {
 export const WhatsappPage: React.FC = () => {
   const state = useStudioWorkspace({ workspace: 'masivos', autoConnectSheet: false });
 
-  const [wspServerUrl, setWspServerUrl] = useState<string>(() => {
-    try {
-      const saved = window.localStorage.getItem(WSP_SERVER_URL_KEY);
-      if (saved && /^https?:\/\//i.test(saved.trim())) {
-        return saved.trim().replace(/\/+$/, '');
-      }
-    } catch {
-      // ignore
-    }
-    return DEFAULT_WSP_SERVER_URL;
-  });
+  const [wspServerUrl, setWspServerUrl] = useState<string>(() => getInitialWspServerUrl());
   const [serverUrlDraft, setServerUrlDraft] = useState(wspServerUrl);
+
+  useEffect(() => {
+    fetchSharedWspServerUrl().then((sharedUrl) => {
+      if (sharedUrl && sharedUrl !== wspServerUrl) {
+        setWspServerUrl(sharedUrl);
+        setServerUrlDraft(sharedUrl);
+      }
+    });
+  }, []);
 
   const [serverState, setServerState] = useState<WspServerState>({
     status: 'offline',
@@ -297,20 +298,16 @@ export const WhatsappPage: React.FC = () => {
     }
   };
 
-  const handleSaveServerUrl = () => {
-    const clean = serverUrlDraft.trim().replace(/\/+$/, '');
-    if (!/^https?:\/\//i.test(clean)) {
+  const handleSaveServerUrl = async () => {
+    const clean = saveLocalWspServerUrl(serverUrlDraft);
+    if (!clean) {
       state.addToast('Ingresa una URL válida que empiece por http:// o https://', 'error');
       return;
     }
     setWspServerUrl(clean);
     setServerUrlDraft(clean);
-    try {
-      window.localStorage.setItem(WSP_SERVER_URL_KEY, clean);
-    } catch {
-      // ignore
-    }
-    state.addToast('URL del servidor WhatsApp actualizada.', 'success');
+    await publishSharedWspServerUrl(clean);
+    state.addToast('URL del servidor WhatsApp guardada y compartida.', 'success');
   };
 
   const handleLogoutWsp = async () => {

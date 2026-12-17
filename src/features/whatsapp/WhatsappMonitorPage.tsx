@@ -20,11 +20,13 @@ import {
 import { StudioShell } from '../studio/StudioShell';
 import { useStudioWorkspace } from '../studio/useStudioWorkspace';
 import { detectarCursoSuficiencia } from '../../lib/emailEngine';
+import {
+  fetchSharedWspServerUrl,
+  getInitialWspServerUrl,
+  publishSharedWspServerUrl,
+  saveLocalWspServerUrl,
+} from '../../lib/wspServerConfig';
 
-const DEFAULT_WSP_SERVER_URL = String(
-  import.meta.env.PUBLIC_WSP_SERVER_URL || 'http://127.0.0.1:4322',
-).replace(/\/+$/, '');
-const WSP_SERVER_URL_KEY = 'uss_wsp_server_url_v1';
 const WSP_SENT_STORAGE_KEY = 'uss_wsp_sent_phones_v1';
 
 interface ChatReaction {
@@ -230,18 +232,20 @@ function formatTime(ts: number): string {
 export const WhatsappMonitorPage: React.FC = () => {
   const state = useStudioWorkspace({ workspace: 'masivos', autoConnectSheet: false });
 
-  const [wspServerUrl, setWspServerUrl] = useState<string>(() => {
-    try {
-      const saved = window.localStorage.getItem(WSP_SERVER_URL_KEY);
-      if (saved && /^https?:\/\//i.test(saved.trim())) return saved.trim().replace(/\/+$/, '');
-    } catch {
-      // ignore
-    }
-    return DEFAULT_WSP_SERVER_URL;
-  });
+  const [wspServerUrl, setWspServerUrl] = useState<string>(() => getInitialWspServerUrl());
   const [serverUrlDraft, setServerUrlDraft] = useState(wspServerUrl);
   const [serverStatus, setServerStatus] = useState<'offline' | 'disconnected' | 'connecting' | 'qr' | 'connected'>('offline');
   const [serverPhone, setServerPhone] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchSharedWspServerUrl().then((sharedUrl) => {
+      if (sharedUrl && sharedUrl !== wspServerUrl) {
+        setWspServerUrl(sharedUrl);
+        setServerUrlDraft(sharedUrl);
+      }
+    });
+  }, []);
 
   const [chats, setChats] = useState<MonitorChat[]>([]);
   const [labels, setLabels] = useState<MonitorLabel[]>([]);
@@ -298,6 +302,7 @@ export const WhatsappMonitorPage: React.FC = () => {
       const statusData = await statusRes.json();
       setServerStatus(statusData.status || 'disconnected');
       setServerPhone(statusData.phone || null);
+      setQrDataUrl(statusData.qrDataUrl || null);
 
       if (chatsRes.ok) {
         const chatsData = await chatsRes.json();
@@ -574,8 +579,15 @@ export const WhatsappMonitorPage: React.FC = () => {
     if (!activeChat) return;
     setAnalyzing(true);
     try {
+      const activeMode = labelFilter.toUpperCase().includes('GEX')
+        ? 'gex'
+        : labelFilter.toUpperCase().includes('SUFICIENCIA')
+          ? 'suficiencia'
+          : 'auto';
       const res = await fetch(`${wspServerUrl}/monitor/chats/${encodeURIComponent(activeChat.jid)}/analyze`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: activeMode }),
       });
       const data = await res.json();
       if (res.ok && data.ok && data.chat) {
@@ -720,11 +732,24 @@ export const WhatsappMonitorPage: React.FC = () => {
     }
   };
 
-  const handleSaveServerUrl = () => {
-    const clean = serverUrlDraft.trim().replace(/\/+$/, '');
-    if (!/^https?:\/\//i.test(clean)) return;
-    window.localStorage.setItem(WSP_SERVER_URL_KEY, clean);
+  const handleSaveServerUrl = async () => {
+    const clean = saveLocalWspServerUrl(serverUrlDraft);
+    if (!clean) return;
     setWspServerUrl(clean);
+    await publishSharedWspServerUrl(clean);
+    state.addToast('URL del servidor WhatsApp guardada y compartida', 'success');
+  };
+
+  const handleConnectQr = async () => {
+    try {
+      const res = await fetch(`${wspServerUrl}/connect`, { method: 'POST' });
+      const data = await res.json();
+      if (data.status) setServerStatus(data.status);
+      if (data.qrDataUrl) setQrDataUrl(data.qrDataUrl);
+      fetchAll();
+    } catch {
+      state.addToast('No se pudo conectar con el servidor WhatsApp', 'error');
+    }
   };
 
   const stats = useMemo(() => {
@@ -837,6 +862,48 @@ export const WhatsappMonitorPage: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {serverStatus !== 'connected' && serverStatus !== 'offline' && (
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'var(--surface-soft)',
+                border: '1px solid var(--line)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                flexWrap: 'wrap',
+              }}
+            >
+              {serverStatus === 'qr' && qrDataUrl ? (
+                <>
+                  <img
+                    src={qrDataUrl}
+                    alt="Código QR para vincular WhatsApp"
+                    style={{ width: '132px', height: '132px', borderRadius: '8px', border: '1px solid var(--line-strong)' }}
+                  />
+                  <div style={{ fontSize: '13px', display: 'grid', gap: '4px' }}>
+                    <strong>Escanea el QR con el WhatsApp del Centro de Informática</strong>
+                    <span style={{ color: 'var(--muted)' }}>
+                      WhatsApp → Dispositivos vinculados → Vincular dispositivo. Una vez escaneado, todas las cuentas conectadas a este servidor verán la sesión activa.
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '10px', flexWrap: 'wrap', fontSize: '13px' }}>
+                  <span>
+                    {serverStatus === 'connecting'
+                      ? 'Iniciando sesión de WhatsApp y generando código QR…'
+                      : 'La sesión de WhatsApp está desconectada en el servidor.'}
+                  </span>
+                  <button type="button" className="btn-small btn-primary" onClick={handleConnectQr}>
+                    Generar QR / Conectar
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {serverStatus === 'offline' && (
             <div

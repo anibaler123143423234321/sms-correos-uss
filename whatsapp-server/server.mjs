@@ -292,9 +292,10 @@ async function sendPublicImage(chat, targetJid, publicPath) {
   return sendMediaToChat(chat, targetJid, file);
 }
 
-async function runAnalysisAndMaybeAutoReply(chat, { isNewIncoming = false, regenerate = false } = {}) {
+async function runAnalysisAndMaybeAutoReply(chat, { isNewIncoming = false, regenerate = false, mode = 'auto' } = {}) {
   try {
-    const analysis = await analyzeConversation(chat, monitorConfig, { regenerate });
+    const chatWithLabels = { ...chat, labels: resolveChatLabels(store, chat) };
+    const analysis = await analyzeConversation(chatWithLabels, monitorConfig, { regenerate, mode });
     chat.aiSummary = analysis.resumen;
     chat.aiIntent = analysis.intencion;
     chat.aiPriority = analysis.prioridad;
@@ -1014,7 +1015,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && action === '/analyze') {
-      await runAnalysisAndMaybeAutoReply(chat, { isNewIncoming: false, regenerate: true });
+      const body = await readBody(req).catch(() => ({}));
+      const mode = body?.mode === 'gex' || body?.mode === 'suficiencia' ? body.mode : 'auto';
+      await runAnalysisAndMaybeAutoReply(chat, { isNewIncoming: false, regenerate: true, mode });
       return sendJson(res, 200, { ok: true, chat: serializeChatSummary(chat) });
     }
 
