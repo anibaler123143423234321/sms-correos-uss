@@ -180,6 +180,7 @@ const INTENT_LABELS: Record<string, { label: string; bg: string; color: string }
   consulta_fechas: { label: 'Fechas / Horarios', bg: 'var(--surface-tint)', color: 'var(--brand-2)' },
   duda_curso: { label: 'Duda de curso', bg: 'var(--surface-tint)', color: 'var(--brand-2)' },
   problema_tramite: { label: 'Problema trámite', bg: 'var(--danger-soft)', color: 'var(--danger)' },
+  seguimiento_sin_respuesta: { label: 'Sin respuesta (Animar)', bg: 'var(--warning-soft)', color: 'var(--warning)' },
   agradecido: { label: 'Confirmó / Gracias', bg: 'var(--surface-soft)', color: 'var(--muted)' },
   no_interesa: { label: 'No interesa', bg: 'var(--surface-soft)', color: 'var(--muted)' },
   otro: { label: 'Consulta', bg: 'var(--surface-soft)', color: 'var(--muted)' },
